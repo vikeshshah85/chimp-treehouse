@@ -1,0 +1,158 @@
+/**
+ * Every spoken line in the game. Original wording.
+ * [voice, text]. *word* marks the key word shown big in the caption.
+ * Voices: nar = narrator, chimp = the player's chimp, friend = the other chimp,
+ * keeper = Nana Owl, v1/v2/v3 = villagers.
+ */
+export type Voice = 'nar' | 'chimp' | 'friend' | 'keeper' | 'v1' | 'v2' | 'v3';
+
+export const LINES: Record<string, [Voice, string]> = {
+  // ----- start -----
+  'who.ask': ['nar', 'Who is playing today?'],
+  'locked': ['nar', 'Shh. The chimps are *asleep*. See you tomorrow!'],
+
+  // ----- meet your chimp -----
+  'meet.1': ['nar', 'Shh. Something is *hiding*. Can you find it?'],
+  'meet.2': ['nar', 'Peekaboo! It is a *chimp*!'],
+  'meet.3': ['nar', 'Everybody has a chimp inside their head. Even grown-ups!'],
+  'meet.4': ['nar', 'The blue part of your brain is *you*. You think, and you choose.'],
+  'meet.5': ['nar', 'The red part is your *chimp*. It has big feelings, and it is very, very fast.'],
+  'meet.want': ['chimp', 'I want it! I want it NOW!'],
+  'meet.6': ['nar', 'All feelings are OK. But when your chimp takes over, it is not much fun.'],
+  'meet.7': ['nar', 'You can help your chimp. *Stop*. *Hug*. *Choose*.'],
+  'meet.fur': ['nar', 'Now make *your* chimp. Pick a colour.'],
+  'meet.costume': ['nar', 'Does your chimp want to *dress up*?'],
+  'meet.name': ['nar', 'What is your chimp called? Pick a *name*.'],
+  'meet.tick': ['nar', 'Tap the green tick when you are ready.'],
+  'meet.hello': ['chimp', 'Hello! I am your chimp. Let us play!'],
+
+  // ----- chimp names -----
+  'name.Bongo': ['nar', 'Bongo'], 'name.Pip': ['nar', 'Pip'], 'name.Zuzu': ['nar', 'Zuzu'], 'name.Momo': ['nar', 'Momo'],
+  'name.Bobo': ['nar', 'Bobo'], 'name.Kiki': ['nar', 'Kiki'], 'name.Jojo': ['nar', 'Jojo'], 'name.Noodle': ['nar', 'Noodle'],
+  'name.Banjo': ['nar', 'Banjo'], 'name.Coco': ['nar', 'Coco'], 'name.Pickle': ['nar', 'Pickle'], 'name.Wobble': ['nar', 'Wobble'],
+
+  // ----- feelings check-in -----
+  'check.ask': ['nar', 'How is your chimp *feeling* today? Tap a face.'],
+  'check.happy': ['nar', 'Happy'], 'check.sad': ['nar', 'Sad'], 'check.cross': ['nar', 'Cross'],
+  'check.worried': ['nar', 'Worried'], 'check.excited': ['nar', 'Excited'], 'check.tired': ['nar', 'Tired'],
+  'check.r.happy': ['nar', 'Your chimp feels *happy*. Lovely!'],
+  'check.r.sad': ['nar', 'Your chimp feels *sad*. That is OK. A hug can help.'],
+  'check.r.cross': ['nar', 'Your chimp feels *cross*. That is OK. Let us help it feel better.'],
+  'check.r.worried': ['nar', 'Your chimp feels *worried*. That is OK. You can tell a grown-up.'],
+  'check.r.excited': ['nar', 'Your chimp feels *excited*. Here we go!'],
+  'check.r.tired': ['nar', 'Your chimp feels *tired*. We will play gently.'],
+  'check.r.both': ['nar', 'Thank you for telling me. All feelings are *OK*.'],
+
+  // ----- treehouse -----
+  'hub.welcome': ['nar', 'Welcome to the treehouse! Where shall we play?'],
+  'hub.sorry': ['nar', 'Tumble Hill. Saying *sorry*.'],
+  'hub.kind': ['nar', 'Helping Lane. Being *kind*.'],
+  'hub.no': ['nar', 'The Biscuit Tin. When *no* means no.'],
+  'hub.warn': ['nar', 'The sun is getting low. One more game, then the chimps go to bed.'],
+  'spot.intro': ['nar', 'Guess what! A grown-up *saw* you looking after your chimp!'],
+  'spot.sorry': ['nar', 'You said *sorry* in real life. Well done!'],
+  'spot.kind': ['nar', 'You were *kind* in real life. Well done!'],
+  'spot.no': ['nar', 'You heard *no*, and you stayed calm in real life. Well done!'],
+  'spot.other': ['nar', 'You looked after your chimp in real life. Well done!'],
+
+  // ----- the routine -----
+  'r.uhoh': ['nar', 'Uh-oh. The chimp is taking over!'],
+  'r.stop': ['nar', 'Tap the hand and say *Stop*!'],
+  'r.stopped': ['nar', '*Stop!*'],
+  'r.hug': ['nar', 'Now give your chimp a *hug*. Hold it tight.'],
+  'r.hugged': ['chimp', 'Ahh. That is better.'],
+  'r.choose': ['nar', 'Now *you* choose. What shall we do?'],
+  'r.again': ['nar', 'Hmm. That did not help. Let us try again.'],
+
+  // ----- habit 2: saying sorry -----
+  's.intro': ['nar', 'Let us build a tall tower! Tap the *blocks*.'],
+  's.tall': ['friend', 'Wow! Look at our tower!'],
+  's.mine': ['chimp', 'My turn! Mine! MINE!'],
+  's.crash': ['nar', 'Oh no! The tower fell down.'],
+  's.friendsad': ['friend', 'My tower! I am so sad.'],
+  's.notme': ['chimp', 'It was not me!'],
+  's.fast': ['nar', 'Chimps are very fast. This chimp did it before it could think.'],
+  's.comfort': ['nar', 'Give your sad chimp a cuddle.'],
+  's.c.hide': ['nar', 'Run and hide.'],
+  's.c.sorry': ['nar', 'Say sorry.'],
+  's.hide.result': ['nar', 'The chimp is hiding. But its friend is still sad, and its tummy feels wobbly.'],
+  's.say': ['nar', 'Say it with your chimp. *Sorry!*'],
+  's.sorry': ['chimp', 'I am *sorry* I knocked your tower down.'],
+  's.send': ['nar', 'Slide the sorry *heart* to your friend.'],
+  's.accept.ask': ['nar', 'Tap the heart to say, that is OK.'],
+  's.accept': ['friend', 'Thank you for saying sorry. That is OK.'],
+  's.right': ['nar', 'Now put it right. Build the tower again, *together*!'],
+  's.better': ['chimp', 'Saying sorry made me feel better.'],
+  's.done': ['nar', 'Stop. Sorry. Put it right. You did it!'],
+  's.swap': ['nar', 'Now swap! This time the other chimp gets too excited.'],
+  'mission.sorry': ['nar', 'Real-life mission. When your chimp upsets someone, say *sorry*, then put it right.'],
+
+  // ----- habit 3: being kind -----
+  'k.intro': ['nar', 'Look! Somebody on Helping Lane needs help.'],
+  'k.tort': ['v1', 'Oh dear. I dropped all my apples.'],
+  'k.chimpno': ['chimp', 'I do not want to help. I want to play NOW!'],
+  'k.c.play': ['nar', 'Run off and play.'],
+  'k.c.help': ['nar', 'Help the tortoise.'],
+  'k.play.result': ['nar', 'The chimp is playing. But the tortoise is still sad, and playing alone is not much fun.'],
+  'k.ask': ['chimp', 'Can I *help* you?'],
+  'k.yes': ['v1', 'Yes please! Can you pick up my apples?'],
+  'k.apples': ['nar', 'Tap the *apples* to put them in the basket.'],
+  'k.thanks1': ['v1', 'Thank you! You are so kind.'],
+  'k.hedge.see': ['nar', 'Look. The hedgehog is all alone. Tap the *ball* to share it.'],
+  'k.hedge.ask': ['chimp', 'Do you want to play with us?'],
+  'k.hedge': ['v2', 'Yes please! I love playing catch.'],
+  'k.catch': ['nar', 'Tap the ball to *throw* it!'],
+  'k.thanks2': ['v2', 'That was fun. Thank you for letting me play.'],
+  'k.frog.see': ['nar', 'The frog feels shy about his painting. Pick something *kind* to say.'],
+  'kw.1': ['chimp', 'I like your painting.'],
+  'kw.2': ['chimp', 'You are good at trying.'],
+  'kw.3': ['chimp', 'You are my friend.'],
+  'k.thanks3': ['v3', 'That makes me so happy. Thank you!'],
+  'k.duo.words': ['nar', 'Now pick something kind to say to *each other*.'],
+  'kd.1': ['chimp', 'You are fun to play with.'],
+  'kd.2': ['chimp', 'You are a good helper.'],
+  'kd.3': ['chimp', 'I like being with you.'],
+  'k.feel': ['chimp', 'Being kind makes my tummy feel warm.'],
+  'k.done': ['nar', 'You saw someone who needed help, and you helped. That is being *kind*.'],
+  'mission.kind': ['nar', 'Real-life mission. Ask somebody, can I *help* you?'],
+
+  // ----- habit 8: when no means no -----
+  'n.intro': ['nar', 'It is snack time in the treehouse. Tap the *biscuit*!'],
+  'n.yum': ['chimp', 'Yum yum yum!'],
+  'n.more': ['chimp', 'More! I want another one!'],
+  'n.keeper.no': ['keeper', '*No*. No more biscuits today.'],
+  'n.want': ['chimp', 'But I want it NOW! It is not fair!'],
+  'n.grumble': ['nar', 'Your chimp needs a little *grumble*. Tap your chimp and let it stomp!'],
+  'n.enough': ['nar', 'That is enough grumbling. Tap the hand and say *Stop*!'],
+  'n.hug': ['nar', 'Give your chimp a *hug*. Help it hear the no.'],
+  'n.accept': ['chimp', 'OK. No means *no*.'],
+  'n.plan': ['nar', 'Now make a *new plan*. What shall we do instead?'],
+  'n.p.ball': ['nar', 'Play ball.'],
+  'n.p.paint': ['nar', 'Paint a picture.'],
+  'n.p.slide': ['nar', 'Go on the slide.'],
+  'n.fun': ['chimp', 'This is fun too!'],
+  'n.keeper.proud': ['keeper', 'Thank you for listening. I am proud of you.'],
+  'n.done': ['nar', 'Grumble. Stop. New plan. You did it!'],
+  'mission.no': ['nar', 'Real-life mission. When a grown-up says no. A little grumble, then *stop*, then a new plan.'],
+
+  // ----- the end of every session -----
+  'e.sun': ['nar', 'The sun is going down. Playtime is over for today.'],
+  'e.keeper': ['keeper', '*No* more play today, little chimps. Time for bed.'],
+  'e.want': ['chimp', 'Nooo! One more game!'],
+  'e.grumble': ['nar', 'Your chimp needs a little *grumble*. Tap your chimp!'],
+  'e.stop': ['nar', 'That is enough. Tap the hand and say *Stop*!'],
+  'e.hug': ['nar', 'Give your chimp a *hug*.'],
+  'e.accept': ['chimp', 'OK. No means *no*. I can play again another day.'],
+  'e.plan': ['nar', 'What will *you* do now? Pick your new plan.'],
+  'e.p.outside': ['nar', 'Play outside.'],
+  'e.p.book': ['nar', 'Read a book.'],
+  'e.p.build': ['nar', 'Build something.'],
+  'e.p.draw': ['nar', 'Draw a picture.'],
+  'e.p.cuddle': ['nar', 'Have a cuddle.'],
+  'e.p.help': ['nar', 'Help a grown-up.'],
+  'e.light': ['nar', 'Tap the *lamp* to turn off the light.'],
+  'e.night': ['nar', 'Night night, chimps. See you next time!'],
+
+  // ----- robot disco -----
+  'd.go': ['nar', 'Robot disco! Tap your chimp to make it *dance*!'],
+};

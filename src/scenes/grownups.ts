@@ -1,0 +1,168 @@
+import { HAIR_STYLES, HAIRS, KidPuppet, SKINS, TOPS } from '../chars/kid';
+import { h } from '../core/dom';
+import { enableMic, startRecording } from '../core/mic';
+import { go, type Ctx } from '../core/scene';
+import { persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
+
+const FEEL: Record<string, string> = { happy: 'Happy', sad: 'Sad', cross: 'Cross', worried: 'Worried', excited: 'Excited', tired: 'Tired' };
+const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a cuddle', help: 'Help a grown-up' };
+const HABIT: Record<string, string> = { sorry: 'Said sorry', kind: 'Was kind', no: 'Accepted "no"', other: 'Looked after their chimp' };
+const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** The grown-ups' corner: set-up, play time, "I spotted...", feelings log and the words to use at home. */
+export async function grownupsScene(ctx: Ctx) {
+  const first = !save.setup;
+  const page = h('div', { class: 'gu' });
+  ctx.root.append(page);
+  let recorder: (() => Promise<Blob | null>) | null = null;
+  let confirmReset = false;
+  let micNote = '';
+
+  const btn = (label: string, on: boolean, fn: () => void, cls = '') =>
+    h('button', { class: `b ${on ? 'on' : ''} ${cls}`, onclick: () => { fn(); render(); } }, label);
+
+  const swatches = (values: string[], current: string, set: (v: string) => void) =>
+    values.map((v) => {
+      const s = h('button', { class: `sw ${v === current ? 'on' : ''}`, onclick: () => { set(v); persist(); render(); } });
+      s.style.background = v;
+      return s;
+    });
+
+  const childSetup = (p: Profile) => {
+    const preview = new KidPuppet(p.kid, 90);
+    preview.el.style.position = 'relative';
+    preview.el.style.flex = '0 0 90px';
+    const name = h('input', { type: 'text', value: p.name, maxlength: '14', 'data-test': `name-${p.id}` }) as HTMLInputElement;
+    name.addEventListener('input', () => { p.name = name.value.trim() || (p.id === 'p1' ? 'Player 1' : 'Player 2'); persist(); });
+    const chimpName = h('input', { type: 'text', value: p.chimp.name, maxlength: '12' }) as HTMLInputElement;
+    chimpName.addEventListener('input', () => { p.chimp.name = chimpName.value.trim() || 'Bongo'; persist(); });
+    return h(
+      'div',
+      { class: 'row', style: { alignItems: 'flex-start', gap: '26px' } },
+      preview.el,
+      h(
+        'div',
+        null,
+        h('div', { class: 'row' }, h('label', null, 'Child’s name'), name),
+        h('div', { class: 'row' }, h('label', null, 'Skin'), ...swatches(SKINS, p.kid.skin, (v) => (p.kid.skin = v))),
+        h('div', { class: 'row' }, h('label', null, 'Hair colour'), ...swatches(HAIRS, p.kid.hair, (v) => (p.kid.hair = v))),
+        h('div', { class: 'row' }, h('label', null, 'Hair'), ...HAIR_STYLES.map((s) => btn(s, p.kid.style === s, () => { p.kid.style = s; persist(); }))),
+        h('div', { class: 'row' }, h('label', null, 'Top'), ...swatches(TOPS, p.kid.top, (v) => (p.kid.top = v))),
+        h('div', { class: 'row' }, h('label', null, 'Chimp’s name'), chimpName, h('span', { class: 'note' }, 'Children choose this in the game; change it here if they want their own.')),
+      ),
+    );
+  };
+
+  const spotRow = (p: Profile) =>
+    h(
+      'div',
+      { class: 'row' },
+      h('label', null, p.name),
+      ...Object.entries(HABIT).map(([id, label]) =>
+        btn(label, false, () => {
+          p.spotted.push({ t: Date.now(), habit: id, shown: false });
+          if (p.spotted.length > 100) p.spotted.shift();
+          persist();
+        }),
+      ),
+      btn(recorder ? 'Stop recording' : 'Add a voice message', !!recorder, () => {
+        const last = [...p.spotted].reverse().find((s) => !s.shown);
+        if (!last) return;
+        if (!recorder) {
+          void startRecording().then((stop) => { recorder = stop; render(); });
+        } else {
+          const stop = recorder;
+          recorder = null;
+          void stop().then(async (blob) => {
+            if (blob) {
+              last.clip = `spot-${last.t}`;
+              await putBlob(last.clip, blob);
+              persist();
+              render();
+            }
+          });
+        }
+      }),
+      h('span', { class: 'note' }, (() => {
+        const waiting = p.spotted.filter((s) => !s.shown);
+        return waiting.length ? `Waiting to be celebrated next time: ${waiting.map((s) => HABIT[s.habit] + (s.clip ? ' (with message)' : '')).join(', ')}` : '';
+      })()),
+    );
+
+  const feelTable = (p: Profile) => {
+    const rows = p.feelings.slice(-10).reverse();
+    return h(
+      'div',
+      null,
+      h('b', null, p.name),
+      rows.length
+        ? h('table', null, ...rows.map((f) => h('tr', null, h('td', null, day(f.t)), h('td', null, FEEL[f.f] ?? f.f))))
+        : h('p', { class: 'note' }, 'No check-ins yet.'),
+    );
+  };
+
+  function render() {
+    const y = page.scrollTop;
+    const parts: (Node | null)[] = [
+      h('button', { class: 'b primary close', 'data-test': 'gu-close', onclick: close }, first ? 'Save and start' : 'Done'),
+      h('h1', null, 'Grown-ups’ corner'),
+      h('p', { class: 'note' }, 'Everything here stays on this tablet. Nothing is sent anywhere.'),
+
+      h('h2', null, '1. The children'),
+      ...save.profiles.map(childSetup),
+
+      h('h2', null, '2. Play time'),
+      h('div', { class: 'row' }, h('label', null, 'Minutes per session'), ...[5, 10, 15, 20, 30].map((m) => btn(String(m), save.settings.minutes === m, () => { save.settings.minutes = m; persist(); }))),
+      h('p', { class: 'note' }, 'When the time is up the game says "no more today", and the children practise the "no means no" steps for real: a little grumble, stop, then choose something else to do.'),
+      h('div', { class: 'row' }, h('label', null, 'After play ends'), btn('Chimps sleep until tomorrow', save.settings.lock, () => { save.settings.lock = true; persist(); }), btn('Can play again straight away', !save.settings.lock, () => { save.settings.lock = false; persist(); })),
+      save.lockedUntil > Date.now() ? h('div', { class: 'row' }, h('label', null, 'Right now'), btn('Wake the chimps', false, () => { save.lockedUntil = 0; persist(); }, 'primary')) : null,
+      h('div', { class: 'row' }, h('label', null, 'Shout "Stop!"'), btn(save.settings.mic ? 'Microphone on' : 'Microphone off', save.settings.mic, () => {
+        if (save.settings.mic) { save.settings.mic = false; persist(); return; }
+        void enableMic().then((ok) => { save.settings.mic = ok; micNote = ok ? '' : 'The microphone is blocked. Allow it in the browser settings and try again.'; persist(); render(); });
+      }), h('span', { class: 'note' }, micNote || 'With the microphone on, shouting "Stop!" works as well as tapping the hand.')),
+      h('div', { class: 'row' }, h('label', null, 'Disco music'), btn(save.settings.music ? 'On' : 'Off', save.settings.music, () => { save.settings.music = !save.settings.music; persist(); })),
+
+      h('h2', null, '3. I spotted…'),
+      h('p', null, 'When you see a child use a habit in real life, tap it here. Next time they play, their chimp celebrates it and a flower grows by the treehouse. There are no points or prizes: the reward is that you noticed.'),
+      ...save.profiles.map(spotRow),
+
+      h('h2', null, '4. The words to use at home'),
+      h('p', null, 'The game only rehearses the habits. They stick when the same few words turn up in real moments, said kindly and when everyone is calm enough to hear them.'),
+      h('table', null,
+        h('tr', null, h('th', null, 'When'), h('th', null, 'Say')),
+        h('tr', null, h('td', null, 'A big feeling is building'), h('td', null, '“Is that you, or is that your chimp?”')),
+        h('tr', null, h('td', null, 'The chimp has taken over'), h('td', null, '“Stop. Does your chimp need a hug?” then “Now you choose.”')),
+        h('tr', null, h('td', null, 'They have upset someone'), h('td', null, '“Stop. Sorry. Put it right.”')),
+        h('tr', null, h('td', null, 'Someone needs help'), h('td', null, '“Look. Ask: can I help? Then help.”')),
+        h('tr', null, h('td', null, 'You have said no'), h('td', null, '“A little grumble… now stop. No means no. What’s your new plan?”')),
+      ),
+      h('p', null, 'Three things that help: talk about your own chimp (“my chimp got cross in the traffic”); never let the chimp be an excuse (“it’s your chimp, so it’s yours to look after”); and keep the tablet out of real meltdowns. Use a real hug then, and the game later.'),
+
+      h('h2', null, '5. How their chimps have been feeling'),
+      h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '60px' } }, ...save.profiles.map(feelTable)),
+
+      h('h2', null, '6. Their new plans'),
+      h('p', { class: 'note' }, 'What each child chose to do after the last few sessions.'),
+      ...save.profiles.map((p) => h('p', null, h('b', null, `${p.name}: `), p.plans.slice(-5).reverse().map((pl) => `${PLAN[pl.plan] ?? pl.plan} (${day(pl.t)})`).join(', ') || 'Nothing yet.')),
+
+      h('h2', null, '7. About'),
+      h('p', { class: 'note' }, 'Chimp Treehouse is a private family game inspired by the ideas in “My Hidden Chimp” by Prof Steve Peters. It is not made or endorsed by the author or publisher. Picture icons: Twemoji (CC-BY 4.0).'),
+      h('div', { class: 'row' }, btn(confirmReset ? 'Tap again to erase everything' : 'Start again from scratch', false, () => {
+        if (!confirmReset) { confirmReset = true; return; }
+        resetAll();
+        confirmReset = false;
+        go('start');
+      }, 'danger')),
+    ];
+    page.replaceChildren(...parts.filter((n): n is Node => !!n));
+    page.scrollTop = y;
+  }
+
+  function close() {
+    save.setup = true;
+    persist();
+    go(session.active ? 'hub' : 'start');
+  }
+
+  render();
+}

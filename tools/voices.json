@@ -1,0 +1,13 @@
+{
+  "model": "eleven_multilingual_v2",
+  "settings": { "stability": 0.5, "similarity_boost": 0.8, "style": 0.3 },
+  "voices": {
+    "nar": { "id": "", "note": "Narrator: warm, clear, British" },
+    "chimp": { "id": "", "note": "The player's chimp: young, cheeky" },
+    "friend": { "id": "", "note": "The other chimp: young, a little softer" },
+    "keeper": { "id": "", "note": "Nana Owl: gentle grandmother" },
+    "v1": { "id": "", "note": "Tortoise: slow, kind, older" },
+    "v2": { "id": "", "note": "Hedgehog: small child" },
+    "v3": { "id": "", "note": "Frog: shy, bright" }
+  }
+}

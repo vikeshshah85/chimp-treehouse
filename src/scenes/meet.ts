@@ -1,0 +1,209 @@
+import { backdrop, emoji } from '../art/emoji';
+import { Chimp, COSTUMES, FURS } from '../chars/chimp';
+import { KidPuppet } from '../chars/kid';
+import { h } from '../core/dom';
+import { glide } from '../core/input';
+import { go, type Ctx } from '../core/scene';
+import { sfx } from '../core/sfx';
+import { persist, session, type Profile } from '../core/store';
+import { speakText } from '../core/voice';
+import { LINES } from '../content/lines';
+import { banners, makeChimp, sparkles, stand, tickButton, zoneOf } from '../ui/parts';
+
+const NAMES = ['Bongo', 'Zuzu', 'Momo', 'Noodle', 'Banjo', 'Pickle', 'Pip', 'Kiki', 'Coco', 'Jojo', 'Bobo', 'Wobble'];
+
+/** Meet your chimp: where it hides, what it is, and then make it your own. */
+export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
+  const players = session.players;
+  const n = players.length;
+  ctx.root.append(backdrop('hill'));
+  banners(ctx, players);
+  // each child gets a 640-wide column
+  const cols = players.map((_, i) => (n === 1 ? 320 : zoneOf(i, 2).x0));
+  const chimps: Chimp[] = [];
+
+  if (!params?.makerOnly) {
+    const kids = players.map((p, i) => {
+      const k = new KidPuppet(p.kid, 220);
+      stand(k.el, cols[i] + 230, 750);
+      k.el.style.zIndex = '3';
+      k.el.classList.add('tappable');
+      k.el.dataset.test = `kid-${p.id}`;
+      ctx.root.append(k.el);
+      return k;
+    });
+    players.forEach((p, i) => {
+      const c = makeChimp(ctx, p, cols[i] + 230, 600, 150);
+      c.el.style.zIndex = '2';
+      c.el.classList.add('wobble');
+      chimps.push(c);
+    });
+
+    // 1. something is hiding: tap your head to find it
+    await ctx.prompt(
+      'meet.1',
+      kids.map((k) => k.el),
+      Promise.all(
+        players.map(async (_, i) => {
+          await ctx.tap(kids[i].el);
+          sfx.boing();
+          kids[i].setMood('wow');
+          kids[i].el.classList.add('settled');
+          kids[i].el.classList.remove('nudge');
+          const c = chimps[i];
+          c.el.classList.remove('wobble');
+          c.el.style.zIndex = '4';
+          c.resize(210);
+          c.setMood('joy');
+          await glide(c.el, cols[i] + 330, 750 - 210 * 1.22, 600);
+          sparkles(ctx.root, cols[i] + 435, 560);
+        }),
+      ),
+    );
+    await ctx.say('meet.2');
+    kids.forEach((k) => k.setMood('happy'));
+    chimps.forEach((c) => c.setMood('happy'));
+    await ctx.say('meet.3');
+
+    // 2. two parts of the brain
+    kids.forEach((k) => k.showBrain('blue'));
+    await ctx.say('meet.4');
+    kids.forEach((k) => k.showBrain('red'));
+    chimps.forEach((c) => c.setMood('excited'));
+    await ctx.say('meet.5');
+    chimps.forEach((c) => c.setMood('want'));
+    sfx.uhoh();
+    await ctx.say('meet.want', chimps[0]);
+    kids.forEach((k) => k.showBrain('both'));
+    await ctx.say('meet.6');
+    chimps.forEach((c) => c.setMood('happy'));
+
+    // 3. the three steps
+    const steps = h('div', { class: 'mission pop-in' }, h('div', { class: 'steps' }));
+    steps.style.top = '170px';
+    steps.style.minHeight = '0';
+    const row = steps.firstElementChild as HTMLElement;
+    row.style.gap = '70px';
+    row.style.marginTop = '0';
+    ctx.root.append(steps);
+    const show = async (pic: 'hand' | 'heart' | 'thumb', word: string, delay: number) => {
+      await ctx.wait(delay);
+      const s = h('div', { class: 'step pop-in' }, emoji(pic, 120), word);
+      s.style.fontSize = '40px';
+      row.append(s);
+      sfx.pop();
+    };
+    kids.forEach((k) => k.el.classList.add('fade-out'));
+    void Promise.all([show('hand', 'Stop', 900), show('heart', 'Hug', 1900), show('thumb', 'Choose', 2900)]).catch(() => {});
+    await ctx.say('meet.7');
+    await ctx.wait(1600);
+    steps.remove();
+    kids.forEach((k) => k.el.remove());
+  } else {
+    players.forEach((p, i) => chimps.push(makeChimp(ctx, p, cols[i] + 135, 750, 210)));
+  }
+
+  // ----- make your chimp -----
+  await Promise.all(chimps.map((c, i) => glide(c.el, cols[i] + 30, 750 - c.size * 1.22, 500)));
+  chimps.forEach((c) => c.setMood('happy'));
+
+  const stepOptions = (step: 'fur' | 'costume' | 'name', p: Profile, i: number, chimp: Chimp): HTMLElement[] => {
+    const x0 = cols[i] + 262;
+    const els: HTMLElement[] = [];
+    const add = (el: HTMLElement, x: number, y: number) => {
+      el.style.position = 'absolute';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.classList.add('tappable', 'pop-in');
+      ctx.root.append(el);
+      els.push(el);
+    };
+    if (step === 'fur') {
+      FURS.forEach((fur, k) => {
+        const b = h('button', { class: 'swatch', 'data-test': `fur-${p.id}-${k}` });
+        Object.assign(b.style, { width: '100px', height: '100px', borderRadius: '50%', background: fur, border: '8px solid #fff', boxShadow: '0 6px 0 rgba(0,0,0,.18)' });
+        add(b, x0 + (k % 3) * 120, 230 + Math.floor(k / 3) * 125);
+        ctx.on(b, () => {
+          p.chimp.fur = fur;
+          chimp.setLook(p.chimp);
+          chimp.act('jump');
+          sfx.pop();
+        });
+      });
+    } else if (step === 'costume') {
+      COSTUMES.forEach((cos, k) => {
+        const b = h('button', { 'data-test': `cos-${p.id}-${cos.id}` });
+        Object.assign(b.style, { width: '108px', height: '128px', borderRadius: '26px', background: 'rgba(255,255,255,.85)', border: '5px solid #fff', boxShadow: '0 5px 0 rgba(0,0,0,.15)' });
+        const mini = new Chimp({ ...p.chimp, costume: cos.id }, 84);
+        mini.el.style.left = '7px';
+        mini.el.style.top = '14px';
+        mini.el.style.pointerEvents = 'none';
+        ctx.onEnd(() => mini.destroy());
+        b.append(mini.el);
+        add(b, x0 - 10 + (k % 3) * 122, 190 + Math.floor(k / 3) * 140);
+        ctx.on(b, () => {
+          p.chimp.costume = cos.id;
+          chimp.setLook(p.chimp);
+          chimp.act('spin', 700);
+          sfx.sparkle();
+        });
+      });
+    } else {
+      const base = p.id === 'p1' ? 0 : 6;
+      const mine = NAMES.slice(base, base + 6);
+      if (!NAMES.includes(p.chimp.name)) mine[0] = p.chimp.name;
+      const btns: HTMLElement[] = [];
+      mine.forEach((name, k) => {
+        const b = h('button', { 'data-test': `name-${p.id}-${k}` }, name);
+        Object.assign(b.style, { width: '172px', height: '86px', borderRadius: '26px', background: '#fff', border: '6px solid #fff', boxShadow: '0 6px 0 rgba(0,0,0,.16)', fontSize: '36px', fontWeight: '700' });
+        if (name === p.chimp.name) b.style.borderColor = '#58c96b';
+        btns.push(b);
+        add(b, x0 - 6 + (k % 2) * 186, 210 + Math.floor(k / 2) * 108);
+        ctx.on(b, () => {
+          p.chimp.name = name;
+          btns.forEach((o) => (o.style.borderColor = '#fff'));
+          b.style.borderColor = '#58c96b';
+          chimp.act('nod');
+          sfx.pop();
+          if (LINES[`name.${name}`]) ctx.tell(`name.${name}`, chimp);
+          else void speakText(name);
+        });
+      });
+    }
+    return els;
+  };
+
+  for (const step of ['fur', 'costume', 'name'] as const) {
+    const all: HTMLElement[] = [];
+    const ticks = players.map((p, i) => {
+      const els = stepOptions(step, p, i, chimps[i]);
+      all.push(...els);
+      const t = tickButton(cols[i] + 440, 690);
+      t.dataset.test = `tick-${p.id}`;
+      ctx.root.append(t);
+      return { t, els };
+    });
+    await ctx.prompt(
+      `meet.${step}`,
+      all,
+      Promise.all(
+        ticks.map(async ({ t, els }, i) => {
+          await ctx.tap(t);
+          sfx.chime();
+          chimps[i].act('jump');
+          t.remove();
+          els.forEach((e) => e.remove());
+        }),
+      ),
+    );
+    persist();
+  }
+
+  players.forEach((p) => (p.met = true));
+  persist();
+  chimps.forEach((c) => c.setMood('joy'));
+  sfx.yay();
+  await ctx.say('meet.hello', chimps[0]);
+  await ctx.wait(500);
+  go(session.checkedIn ? 'hub' : 'checkin');
+}

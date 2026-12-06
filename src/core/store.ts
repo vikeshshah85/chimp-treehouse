@@ -1,0 +1,182 @@
+/** Everything the game remembers. Kept on the tablet only (localStorage + IndexedDB). */
+export type PlayerId = 'p1' | 'p2';
+
+export interface KidLook { skin: string; hair: string; style: string; top: string }
+export interface ChimpLook { name: string; fur: string; costume: string }
+export interface Spotted { t: number; habit: string; shown: boolean; clip?: string }
+
+export interface Profile {
+  id: PlayerId;
+  name: string;
+  color: string;
+  kid: KidLook;
+  chimp: ChimpLook;
+  met: boolean;
+  plays: Record<string, number>;
+  feelings: { t: number; f: string }[];
+  spotted: Spotted[];
+  plans: { t: number; plan: string }[];
+}
+
+export interface Save {
+  v: 1;
+  setup: boolean;
+  profiles: [Profile, Profile];
+  settings: { minutes: number; lock: boolean; mic: boolean; music: boolean };
+  lockedUntil: number;
+  sessions: { t: number; who: PlayerId[]; mins: number }[];
+}
+
+const KEY = 'chimp-treehouse-v1';
+
+function blankProfile(id: PlayerId): Profile {
+  const first = id === 'p1';
+  return {
+    id,
+    name: first ? 'Player 1' : 'Player 2',
+    color: first ? '#ffb92e' : '#9b6bf2',
+    kid: first
+      ? { skin: '#d9a273', hair: '#3a2a22', style: 'short', top: '#3fb8af' }
+      : { skin: '#d9a273', hair: '#3a2a22', style: 'bunches', top: '#ff7a6b' },
+    chimp: first ? { name: 'Bongo', fur: '#8b5a3c', costume: 'none' } : { name: 'Pip', fur: '#c98b4b', costume: 'none' },
+    met: false,
+    plays: {},
+    feelings: [],
+    spotted: [],
+    plans: [],
+  };
+}
+
+function blank(): Save {
+  return {
+    v: 1,
+    setup: false,
+    profiles: [blankProfile('p1'), blankProfile('p2')],
+    settings: { minutes: 15, lock: true, mic: false, music: true },
+    lockedUntil: 0,
+    sessions: [],
+  };
+}
+
+function load(): Save {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw) as Save;
+      if (s && s.v === 1 && s.profiles?.length === 2) {
+        const b = blank();
+        s.settings = { ...b.settings, ...s.settings };
+        s.profiles = s.profiles.map((p, i) => ({ ...b.profiles[i], ...p })) as [Profile, Profile];
+        return s;
+      }
+    }
+  } catch {
+    /* fall through to a fresh save */
+  }
+  return blank();
+}
+
+export const save: Save = load();
+
+export function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(save));
+  } catch {
+    /* storage full or blocked: carry on without saving */
+  }
+}
+
+export function resetAll() {
+  localStorage.removeItem(KEY);
+  Object.assign(save, blank());
+}
+
+export const profile = (id: PlayerId) => save.profiles[id === 'p1' ? 0 : 1];
+export const other = (p: Profile) => save.profiles[p.id === 'p1' ? 1 : 0];
+
+/** The current play session (not saved). */
+export const session = {
+  players: [] as Profile[],
+  startedAt: 0,
+  endsAt: 0,
+  warned: false,
+  checkedIn: false,
+  active: false,
+};
+
+export function startSession(players: Profile[]) {
+  session.players = players;
+  session.startedAt = Date.now();
+  session.endsAt = session.startedAt + save.settings.minutes * 60_000;
+  session.warned = false;
+  session.checkedIn = false;
+  session.active = true;
+}
+
+export const timeLeft = () => session.endsAt - Date.now();
+/** 0 at the start of a session, 1 when time is up. */
+export const sessionProgress = () =>
+  session.active ? Math.max(0, Math.min(1, (Date.now() - session.startedAt) / (session.endsAt - session.startedAt))) : 0;
+
+export function isLocked() {
+  return save.settings.lock && Date.now() < save.lockedUntil;
+}
+
+export function lockUntilTomorrow() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(5, 0, 0, 0);
+  save.lockedUntil = d.getTime();
+  persist();
+}
+
+export function notePlay(p: Profile, habit: string) {
+  p.plays[habit] = (p.plays[habit] ?? 0) + 1;
+  persist();
+}
+
+/* ---------- IndexedDB for voice clips ---------- */
+let dbp: Promise<IDBDatabase> | null = null;
+function db(): Promise<IDBDatabase> {
+  if (!dbp) {
+    dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('chimp-treehouse', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('blobs');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  return dbp;
+}
+
+export async function putBlob(key: string, blob: Blob) {
+  const d = await db();
+  await new Promise<void>((res, rej) => {
+    const tx = d.transaction('blobs', 'readwrite');
+    tx.objectStore('blobs').put(blob, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+export async function getBlob(key: string): Promise<Blob | null> {
+  try {
+    const d = await db();
+    return await new Promise((res) => {
+      const r = d.transaction('blobs').objectStore('blobs').get(key);
+      r.onsuccess = () => res((r.result as Blob) ?? null);
+      r.onerror = () => res(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function delBlob(key: string) {
+  try {
+    const d = await db();
+    d.transaction('blobs', 'readwrite').objectStore('blobs').delete(key);
+  } catch {
+    /* ignore */
+  }
+}

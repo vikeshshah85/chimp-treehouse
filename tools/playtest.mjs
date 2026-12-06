@@ -1,0 +1,138 @@
+// Plays the whole game through with real touch taps, like a child would, and takes screenshots.
+// Usage: node tools/playtest.mjs [solo|duo] [--bad] [--slow] [--url=http://localhost:4173/]
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+
+const args = process.argv.slice(2);
+const mode = args.find((a) => a === 'solo' || a === 'duo') ?? 'solo';
+const bad = args.includes('--bad');
+const slow = args.includes('--slow');
+const base = (args.find((a) => a.startsWith('--url=')) ?? '--url=http://localhost:4173/').slice(6);
+const tag = `${mode}${bad ? '-bad' : ''}`;
+const dir = `shots/${tag}`;
+fs.rmSync(dir, { recursive: true, force: true });
+fs.mkdirSync(dir, { recursive: true });
+
+const exe = process.env.CHROME_BIN || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell`;
+const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, serviceWorkers: 'block' });
+const page = await context.newPage();
+const problems = [];
+page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
+page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
+
+await page.goto(base + (slow ? '' : '?fast'));
+let shot = 0;
+const snap = async (label) => {
+  const n = String(++shot).padStart(3, '0');
+  await page.screenshot({ path: `${dir}/${n}-${label}.png` });
+};
+const scene = () => page.evaluate(() => window.__scene);
+
+/** Find what a child would tap next. Returns its centre, and whether something is covering it. */
+const nextTarget = (prefer) =>
+  page.evaluate((prefer) => {
+    const vis = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0';
+    };
+    const q = (sel) => [...document.querySelectorAll(sel)].filter(vis);
+    let list = [];
+    for (const sel of prefer) {
+      list = q(sel);
+      if (list.length) break;
+    }
+    if (!list.length) list = q('[data-test="gate-right"]');
+    if (!list.length) list = q('.nudge');
+    if (!list.length) return null;
+    const el = list[0];
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    const covered = !(top && (top === el || el.contains(top) || top.contains(el)));
+    return { x, y, covered, what: el.dataset.test || el.className, by: covered && top ? top.dataset?.test || top.className || top.tagName : '' };
+  }, prefer);
+
+const seenCovered = new Set();
+let lastKind = '';
+async function act(prefer = []) {
+  const t = await nextTarget(prefer);
+  if (!t) return false;
+  // photograph every new kind of thing the child is asked to do, once things have settled
+  const kind = `${await scene()}:${String(t.what).split(/[-\s]/)[0]}`;
+  if (kind !== lastKind) {
+    lastKind = kind;
+    await page.waitForTimeout(650);
+    await snap(kind.replace(/[^a-z:]/gi, '').replace(':', '-'));
+  }
+  if (t.covered && !seenCovered.has(t.what + t.by)) {
+    seenCovered.add(t.what + t.by);
+    problems.push(`covered: "${t.what}" is under "${t.by}" in scene ${await scene()}`);
+  }
+  await page.touchscreen.tap(t.x, t.y);
+  return true;
+}
+
+/** Keep tapping until the scene changes to one of `until`, or we get stuck. */
+async function playUntil(until, prefer = [], label = '') {
+  let idle = 0;
+  let steps = 0;
+  const started = await scene();
+  const from = await page.evaluate(() => window.__history.length);
+  for (;;) {
+    const s = await scene();
+    // scenes can flash past between looks, so check everything visited since we started
+    const hit = await page.evaluate(({ from, until }) => window.__history.slice(from).find((n) => until.includes(n)), { from, until });
+    if (hit) return hit;
+    const err = await page.evaluate(() => window.__sceneError);
+    if (err) throw new Error(`scene error: ${err}`);
+    const did = await act(typeof prefer === 'function' ? prefer(steps) : prefer);
+    steps++;
+    if (did) idle = 0;
+    else idle++;
+    if (idle > (slow ? 600 : 150)) {
+      await snap(`${s}-STUCK`);
+      throw new Error(`stuck in scene ${s} after ${steps} steps`);
+    }
+    await page.waitForTimeout(slow ? 250 : 40);
+  }
+}
+
+try {
+  // first run: grown-up set-up
+  await playUntil(['grownups'], ['[data-test="play"]']);
+  await page.fill('[data-test="name-p1"]', 'Kai');
+  await page.fill('[data-test="name-p2"]', 'Lay');
+  await snap('grownups');
+  await page.click('[data-test="gu-close"]');
+  await playUntil(['who'], ['[data-test="play"]']);
+  await playUntil(['meet'], [mode === 'duo' ? '[data-test="who-both"]' : '[data-test="who-p1"]']);
+  // meet your chimp: try a colour, a costume and a name, then tick
+  await playUntil(['checkin'], (n) => (n % 3 === 2 ? ['[data-test^="tick-"]'] : ['[data-test^="kid-"].nudge', n % 3 ? '[data-test^="fur-"],[data-test^="cos-"],[data-test^="name-"]' : '[data-test$="-4"],[data-test$="-dj"],[data-test$="-3"]']));
+  await playUntil(['hub'], ['[data-test^="feel-"]:not(.dim):not(.chosen)']);
+  const cards = bad ? ['[data-test="card-hide"]:not(.dim)', '[data-test="card-play"]:not(.dim)'] : ['[data-test="card-sorry"]:not(.dim)', '[data-test="card-help"]:not(.dim)'];
+  const common = ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', ...cards, '.card:not(.dim):not(.chosen)'];
+  for (const place of ['sorry', 'kind', 'no']) {
+    await playUntil([place], [`[data-test="place-${place}"]`]);
+    await playUntil(['disco'], common, `-${place}`);
+    await page.waitForFunction(() => window.__scene === 'hub');
+  }
+  // time is up: the ending
+  await page.evaluate(() => (window.__game.session.endsAt = Date.now() - 1));
+  await playUntil(['ending'], []);
+  await playUntil(['start'], common);
+  await page.waitForTimeout(300);
+  await snap('locked');
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('chimp-treehouse-v1')));
+  console.log('plays:', JSON.stringify(save.profiles.map((p) => p.plays)), 'locked:', save.lockedUntil > Date.now(), 'plans:', JSON.stringify(save.profiles.map((p) => p.plans.map((x) => x.plan))));
+  // grown-ups: spot a habit, wake the chimps, and check the celebration
+  console.log('OK: played through', tag);
+} catch (e) {
+  console.log('FAILED:', e.message);
+  process.exitCode = 1;
+}
+console.log(problems.length ? `problems (${problems.length}):\n  ${[...new Set(problems)].join('\n  ')}` : 'no problems logged');
+await browser.close();

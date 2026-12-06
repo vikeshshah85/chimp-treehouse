@@ -1,0 +1,238 @@
+import { art, backdrop, emoji } from '../art/emoji';
+import { h } from '../core/dom';
+import { glide } from '../core/input';
+import { go, type Ctx } from '../core/scene';
+import { sfx } from '../core/sfx';
+import { notePlay, session } from '../core/store';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, sparkles } from '../ui/parts';
+import { type Actor, chooseStep, hugStep, pickStep, stopStep } from '../ui/routine';
+
+/** A villager with a sad picture and a happy picture. */
+function villager(ctx: Ctx, name: string, cx: number, footY: number, size = 300) {
+  const el = h('div', { class: 'abs bob' });
+  Object.assign(el.style, { left: `${cx - size / 2}px`, top: `${footY - size}px`, width: `${size}px`, height: `${size}px`, zIndex: '3', transition: 'opacity .4s' });
+  const sad = art(`${name}-sad.webp`);
+  const happy = art(`${name}-happy.webp`);
+  [sad, happy].forEach((i) => Object.assign(i.style, { inset: '0', width: '100%', height: '100%', objectFit: 'contain', transition: 'opacity .4s' }));
+  happy.style.opacity = '0';
+  el.append(sad, happy);
+  ctx.root.append(el);
+  return {
+    el,
+    cheer() {
+      happy.style.opacity = '1';
+      sad.style.opacity = '0';
+    },
+    talk(_on: boolean) {},
+    async leave() {
+      el.style.opacity = '0';
+      await ctx.wait(450);
+      el.remove();
+    },
+  };
+}
+
+/**
+ * Habit 3, being kind. Notice who needs help, ask "Can I help?", then help.
+ */
+export async function kindScene(ctx: Ctx) {
+  const players = session.players;
+  const duo = players.length === 2;
+  ctx.root.append(backdrop('lane'));
+  banners(ctx, players);
+  homeButton(ctx);
+
+  const vx = duo ? 640 : 900;
+  const actors: Actor[] = players.map((p, i) => ({
+    p,
+    chimp: makeChimp(ctx, p, duo ? (i === 0 ? 170 : 1110) : 250, 745, duo ? 210 : 230, i === 1),
+    ux: duo ? (i === 0 ? 320 : 960) : 560,
+    human: true,
+  }));
+  // whose chimp grumbles first swaps each time they play
+  const lead = actors[(players[0].plays.kind ?? 0) % actors.length];
+  const second = actors.find((a) => a !== lead) ?? lead;
+
+  // ----- 1. the tortoise has dropped her apples -----
+  let v = villager(ctx, 'tortoise', vx, 745);
+  sfx.sad();
+  await ctx.say('k.intro');
+  await ctx.say('k.tort', v);
+  lead.chimp.setMood('want');
+  sfx.uhoh();
+  await ctx.say('k.chimpno', lead.chimp);
+
+  await stopStep(ctx, [lead]);
+  await hugStep(ctx, [lead]);
+  const home = { left: lead.chimp.el.offsetLeft, top: lead.chimp.el.offsetTop };
+  await chooseStep(ctx, lead, [
+    {
+      id: 'play', pic: 'run', line: 'k.c.play',
+      bad: async () => {
+        lead.chimp.setMood('excited');
+        const ball = emoji('ball', 70, 'abs bob');
+        const away = lead.chimp.el.offsetLeft < 640 ? -40 : 1090;
+        await glide(lead.chimp.el, away, home.top, 500);
+        ball.style.left = `${away + (away < 0 ? 200 : -60)}px`;
+        ball.style.top = '660px';
+        ctx.root.append(ball);
+        sfx.boing();
+        await ctx.wait(900);
+        lead.chimp.setMood('sad');
+        await ctx.say('k.play.result');
+        ball.remove();
+        await glide(lead.chimp.el, home.left, home.top, 500);
+        lead.chimp.setMood('oops');
+      },
+    },
+    { id: 'help', pic: 'heart', line: 'k.c.help' },
+  ]);
+  lead.chimp.setMood('happy');
+  await ctx.say('k.ask', lead.chimp);
+  await ctx.say('k.yes', v);
+
+  const basket = emoji('basket', 130, 'abs');
+  const bx = duo ? 640 : 700;
+  Object.assign(basket.style, { left: `${bx - 65}px`, top: '640px', zIndex: '9' });
+  ctx.root.append(basket);
+  const spots = duo
+    ? [[330, 700], [420, 650], [500, 715], [780, 715], [860, 650], [950, 700]]
+    : [[400, 700], [470, 650], [540, 715], [600, 655], [1090, 700], [1160, 655]];
+  let left = spots.length;
+  const apples = spots.map(([x, y], i) => {
+    const a = emoji('apple', 78, 'abs tappable pop-in');
+    a.style.pointerEvents = 'auto';
+    a.dataset.test = 'apple';
+    Object.assign(a.style, { left: `${x - 39}px`, top: `${y - 39}px`, zIndex: '10', animationDelay: `${i * 0.08}s` });
+    ctx.root.append(a);
+    return a;
+  });
+  const gathered = new Promise<void>((res) => {
+    apples.forEach((a) => {
+      let gone = false;
+      ctx.on(a, async () => {
+        if (gone) return;
+        gone = true;
+        a.classList.remove('nudge');
+        sfx.pop();
+        await glide(a, bx - 39, 650, 420);
+        sfx.drop();
+        a.remove();
+        basket.classList.remove('pop-in');
+        if (--left === 0) res();
+      });
+    });
+  });
+  await ctx.prompt('k.apples', apples, gathered);
+  v.cheer();
+  sfx.yay();
+  actors.forEach((a) => a.chimp.setMood('joy'));
+  hearts(ctx.root, vx, 470, 6);
+  await ctx.say('k.thanks1', v);
+  basket.remove();
+  await v.leave();
+  actors.forEach((a) => a.chimp.setMood('happy'));
+
+  // ----- 2. the hedgehog is all alone -----
+  v = villager(ctx, 'hedgehog', vx, 745, 260);
+  const ball = emoji('ball', 92, 'abs tappable pop-in');
+  ball.style.pointerEvents = 'auto';
+  ball.dataset.test = 'ball';
+  const hand = (a: Actor) => {
+    const c = centreOf(a.chimp.el);
+    return { x: c.x + (c.x < vx ? 120 : -120), y: 640 };
+  };
+  const start = hand(second);
+  Object.assign(ball.style, { left: `${start.x - 46}px`, top: `${start.y - 46}px`, zIndex: '10' });
+  ctx.root.append(ball);
+  await ctx.prompt('k.hedge.see', [ball], ctx.tap(ball));
+  sfx.pop();
+  await ctx.say('k.hedge.ask', second.chimp);
+  v.cheer();
+  sfx.chime();
+  await ctx.say('k.hedge', v);
+
+  const throws = duo ? 4 : 3;
+  let thrower = second;
+  for (let t = 0; t < throws; t++) {
+    await ctx.prompt('k.catch', [ball], ctx.tap(ball));
+    thrower.chimp.act('jump');
+    sfx.whoosh();
+    await glide(ball, vx - 46, 560, 420, 'ease-out');
+    sfx.boing();
+    v.el.classList.remove('bob');
+    await ctx.wait(250);
+    thrower = actors.find((a) => a !== thrower) ?? thrower;
+    const to = hand(thrower);
+    await glide(ball, to.x - 46, to.y - 46, 420, 'ease-in');
+    sfx.pop();
+  }
+  ball.remove();
+  actors.forEach((a) => a.chimp.setMood('joy'));
+  hearts(ctx.root, vx, 500, 6);
+  await ctx.say('k.thanks2', v);
+  await v.leave();
+  actors.forEach((a) => a.chimp.setMood('happy'));
+
+  // ----- 3. the frog is shy about his painting: kind words -----
+  v = villager(ctx, 'frog', vx, 745, 270);
+  sfx.sad();
+  const said = await chooseStep(
+    ctx,
+    lead,
+    [
+      { id: 'kw.1', pic: 'picture', line: 'kw.1' },
+      { id: 'kw.2', pic: 'thumb', line: 'kw.2' },
+      { id: 'kw.3', pic: 'cuddle', line: 'kw.3' },
+    ],
+    'k.frog.see',
+  );
+  void said;
+  v.cheer();
+  sfx.yay();
+  hearts(ctx.root, vx, 500, 7);
+  await ctx.say('k.thanks3', v);
+  await v.leave();
+
+  // ----- 4. playing together: kind words for each other -----
+  if (duo) {
+    const picks = await pickStep(
+      ctx,
+      actors,
+      [
+        { id: 'kd.1', pic: 'ball', line: 'kd.1' },
+        { id: 'kd.2', pic: 'thumb', line: 'kd.2' },
+        { id: 'kd.3', pic: 'cuddle', line: 'kd.3' },
+      ],
+      'k.duo.words',
+    );
+    for (let i = 0; i < actors.length; i++) {
+      const from = actors[i];
+      const to = actors[1 - i];
+      const a = centreOf(from.chimp.el);
+      const b = centreOf(to.chimp.el);
+      const heart = emoji('heart', 90, 'abs');
+      Object.assign(heart.style, { left: `${a.x - 45}px`, top: `${a.y - 140}px`, zIndex: '12' });
+      ctx.root.append(heart);
+      void glide(heart, b.x - 45, b.y - 140, 900, 'ease-in-out');
+      await ctx.say(picks[i], from.chimp);
+      heart.remove();
+      to.chimp.setMood('joy');
+      sfx.heart();
+      hearts(ctx.root, b.x, b.y - 100, 5);
+      await ctx.wait(500);
+    }
+  }
+
+  actors.forEach((a) => a.chimp.setMood('proud'));
+  sparkles(ctx.root, 640, 400, 8);
+  await ctx.say('k.feel', lead.chimp);
+  await ctx.say('k.done');
+  players.forEach((p) => notePlay(p, 'kind'));
+  await missionCard(ctx, 'mission.kind', [
+    { pic: 'worried', word: 'Look' },
+    { pic: 'hand', word: 'Can I help?' },
+    { pic: 'heart', word: 'Help' },
+  ]);
+  go('disco');
+}

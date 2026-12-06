@@ -1,0 +1,176 @@
+import { emoji, type EmojiName } from '../art/emoji';
+import { Chimp } from '../chars/chimp';
+import { KidPuppet } from '../chars/kid';
+import { h, rand, svg } from '../core/dom';
+import { go, type Ctx } from '../core/scene';
+import { sfx } from '../core/sfx';
+import { type Profile, session } from '../core/store';
+import { lineText } from '../core/voice';
+
+/** The part of the screen that belongs to one player. */
+export interface Zone { x0: number; x1: number; cx: number }
+export function zoneOf(i: number, n: number): Zone {
+  if (n <= 1) return { x0: 0, x1: 1280, cx: 640 };
+  return i === 0 ? { x0: 0, x1: 640, cx: 320 } : { x0: 640, x1: 1280, cx: 960 };
+}
+
+/** Stand an element on the ground: x is its centre, y is where its feet go. */
+export function stand(el: HTMLElement, cx: number, footY: number) {
+  const w = parseFloat(el.style.width);
+  const hgt = parseFloat(el.style.height);
+  el.style.position = 'absolute';
+  el.style.left = `${cx - w / 2}px`;
+  el.style.top = `${footY - hgt}px`;
+  return el;
+}
+export const centreOf = (el: HTMLElement) => ({
+  x: el.offsetLeft + el.offsetWidth / 2,
+  y: el.offsetTop + el.offsetHeight / 2,
+});
+
+export function stopHand(): HTMLButtonElement {
+  const b = h('button', { class: 'stop-hand tappable pop-in', 'data-test': 'stop' });
+  b.append(
+    svg(`<svg viewBox="0 0 100 100"><polygon points="30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30" fill="#e8483f" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+      <g fill="#fff"><rect x="35" y="19" width="7" height="24" rx="3.500"/><rect x="44" y="14" width="7" height="29" rx="3.500"/><rect x="53" y="16" width="7" height="27" rx="3.500"/><rect x="62" y="22" width="6.500" height="21" rx="3.200"/>
+      <path d="M35 38 H68.500 V48 Q68.500 58 57 58 H47 Q40 58 34 50 L26 40 Q24 35 29 35 Q32 35 35 40 Z"/></g></svg>`),
+    h('span', null, 'Stop!'),
+  );
+  return b;
+}
+
+export function hugRing(size: number) {
+  const r = size / 2 - 12;
+  const c = 2 * Math.PI * r;
+  const el = svg(
+    `<svg class="hug-ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle class="track" cx="${size / 2}" cy="${size / 2}" r="${r}"/><circle class="fill" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`,
+  );
+  const fill = el.querySelector('.fill') as SVGCircleElement;
+  return {
+    el,
+    set(p: number) {
+      fill.style.strokeDashoffset = String(c * (1 - p));
+    },
+  };
+}
+
+export interface CardSpec { id: string; pic: EmojiName | HTMLElement; line: string }
+export function cardRow(specs: CardSpec[], small = false) {
+  const row = h('div', { class: 'cards' });
+  const map = new Map<string, HTMLButtonElement>();
+  for (const s of specs) {
+    const pic = typeof s.pic === 'string' ? emoji(s.pic, small ? 92 : 130) : s.pic;
+    const b = h('button', { class: `card tappable pop-in${small ? ' small' : ''}`, 'data-test': `card-${s.id}` }, pic, h('span', null, lineText(s.line)));
+    map.set(s.id, b);
+    row.append(b);
+  }
+  return { row, map };
+}
+/** Centre a card row on a zone. */
+export function placeRow(row: HTMLElement, cx: number, top: number, maxW = 620) {
+  row.style.left = `${cx - maxW / 2}px`;
+  row.style.width = `${maxW}px`;
+  row.style.top = `${top}px`;
+  row.style.flexWrap = 'wrap';
+}
+
+export function hearts(root: HTMLElement, x: number, y: number, n = 5) {
+  for (let i = 0; i < n; i++) {
+    const e = emoji('heart', rand(34, 60), 'float-heart');
+    e.style.left = `${x + rand(-70, 70)}px`;
+    e.style.top = `${y + rand(-40, 30)}px`;
+    e.style.animationDelay = `${i * 0.12}s`;
+    root.append(e);
+    setTimeout(() => e.remove(), 2200);
+  }
+}
+export function sparkles(root: HTMLElement, x: number, y: number, n = 5) {
+  for (let i = 0; i < n; i++) {
+    const e = emoji('star', rand(26, 50), 'sparkle');
+    e.style.left = `${x + rand(-80, 80)}px`;
+    e.style.top = `${y + rand(-80, 60)}px`;
+    e.style.animationDelay = `${i * 0.07}s`;
+    root.append(e);
+    setTimeout(() => e.remove(), 1600);
+  }
+}
+export function puff(root: HTMLElement, x: number, y: number, text = 'Grr!') {
+  const e = h('div', { class: 'cloud' }, text);
+  e.style.left = `${x + rand(-60, 20)}px`;
+  e.style.top = `${y}px`;
+  e.style.fontWeight = '700';
+  e.style.color = '#e8483f';
+  e.style.textShadow = '0 3px 0 #fff, 0 -3px 0 #fff, 3px 0 0 #fff, -3px 0 0 #fff';
+  root.append(e);
+  setTimeout(() => e.remove(), 1100);
+}
+
+/** A name tag that tells each child which side is theirs. */
+export function banner(p: Profile, z: Zone) {
+  const kid = new KidPuppet(p.kid, 40);
+  kid.el.style.position = 'relative';
+  kid.el.style.top = '12px';
+  const b = h('div', { class: 'banner' }, h('div', { class: 'dot' }, kid.el), p.name);
+  b.style.background = p.color;
+  b.style.left = `${z.cx - 100}px`;
+  b.style.minWidth = '200px';
+  b.style.justifyContent = 'flex-start';
+  return b;
+}
+export function banners(ctx: Ctx, players: Profile[]) {
+  if (players.length < 2) return;
+  players.forEach((p, i) => ctx.root.append(banner(p, zoneOf(i, 2))));
+  ctx.root.append(h('div', { class: 'divider' }));
+}
+
+export function tickButton(x: number, y: number) {
+  const b = h('button', { class: 'round-btn go tappable pop-in', 'data-test': 'tick' });
+  b.append(svg(`<svg viewBox="0 0 60 60" width="64" height="64"><path d="M12 32 L26 46 L50 16" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`));
+  b.style.left = `${x - 55}px`;
+  b.style.top = `${y - 55}px`;
+  return b;
+}
+
+/** Little house button: back to the treehouse. */
+export function homeButton(ctx: Ctx) {
+  const b = h('button', { class: 'home-btn tappable', 'data-test': 'home' });
+  b.append(svg(`<svg viewBox="0 0 40 40" width="44" height="44"><path d="M6 20 L20 7 L34 20 V34 H24 V25 H16 V34 H6 Z" fill="#1f6f5b" stroke="#1f6f5b" stroke-width="3" stroke-linejoin="round"/></svg>`));
+  ctx.on(b, () => {
+    sfx.pop();
+    go(session.active ? 'hub' : 'start');
+  });
+  ctx.root.append(b);
+  return b;
+}
+
+/** The real-life mission shown to the grown-up and children at the end of a habit. */
+export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiName; word: string }[]) {
+  const text = lineText(line).replace(/^Real-life mission\.\s*/, '');
+  const card = h(
+    'div',
+    { class: 'mission pop-in' },
+    h('h2', null, 'REAL-LIFE MISSION'),
+    h('div', { class: 'steps' }, ...steps.map((s) => h('div', { class: 'step' }, emoji(s.pic, 110), s.word))),
+    h('p', null, text),
+  );
+  ctx.root.append(card);
+  sfx.chime();
+  const tick = tickButton(640, 650);
+  tick.style.zIndex = '31';
+  ctx.root.append(tick);
+  await ctx.prompt(line, [tick], ctx.tap(tick));
+  sfx.pop();
+  card.remove();
+  tick.remove();
+}
+
+/** Make a chimp for a profile, standing at cx. */
+export function makeChimp(ctx: Ctx, p: Profile, cx: number, footY = 745, size = 230, facingLeft = false) {
+  const c = new Chimp(p.chimp, size);
+  stand(c.el, cx, footY);
+  c.flip(facingLeft);
+  c.el.dataset.test = `chimp-${p.id}`;
+  ctx.root.append(c.el);
+  ctx.onEnd(() => c.destroy());
+  return c;
+}

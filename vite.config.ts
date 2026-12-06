@@ -1,0 +1,33 @@
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  base: './',
+  build: { target: 'es2020', chunkSizeWarningLimit: 1200 },
+  plugins: [
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icons/*.png'],
+      manifest: {
+        name: 'Chimp Treehouse',
+        short_name: 'Chimps',
+        description: 'A play-together game about looking after your chimp.',
+        display: 'fullscreen',
+        orientation: 'landscape',
+        background_color: '#1f6f5b',
+        theme_color: '#1f6f5b',
+        start_url: '.',
+        scope: '.',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3,webp,json}'],
+        maximumFileSizeToCacheInBytes: 6_000_000,
+      },
+    }),
+  ],
+});

@@ -1,0 +1,172 @@
+import { backdrop, emoji, type EmojiName } from '../art/emoji';
+import type { Mood } from '../chars/chimp';
+import { h } from '../core/dom';
+import { go, type Ctx } from '../core/scene';
+import { sfx } from '../core/sfx';
+import { getBlob, persist, save, session, sessionProgress, timeLeft } from '../core/store';
+import { playBlob } from '../core/voice';
+import { grownButton } from '../ui/grown';
+import { banners, makeChimp, sparkles, zoneOf } from '../ui/parts';
+
+const FEELINGS: { id: string; pic: EmojiName; mood: Mood; word: string }[] = [
+  { id: 'happy', pic: 'happy', mood: 'joy', word: 'happy' },
+  { id: 'sad', pic: 'sad', mood: 'sad', word: 'sad' },
+  { id: 'cross', pic: 'cross', mood: 'grumpy', word: 'cross' },
+  { id: 'worried', pic: 'worried', mood: 'scared', word: 'worried' },
+  { id: 'excited', pic: 'excited', mood: 'excited', word: 'excited' },
+  { id: 'tired', pic: 'tired', mood: 'sleepy', word: 'tired' },
+];
+
+/** "How is your chimp feeling today?" Naming the feeling is the first skill. */
+export async function checkinScene(ctx: Ctx) {
+  const players = session.players;
+  const n = players.length;
+  ctx.root.append(backdrop('hill'));
+  banners(ctx, players);
+  const cols = players.map((_, i) => (n === 1 ? 320 : zoneOf(i, 2).x0));
+  const chimps = players.map((p, i) => makeChimp(ctx, p, cols[i] + 130, 750, 210));
+  const picked: string[] = [];
+
+  const all = Promise.all(
+    players.map(
+      (p, i) =>
+        new Promise<void>((res) => {
+          const btns: HTMLElement[] = [];
+          FEELINGS.forEach((f, k) => {
+            const b = h('button', { class: 'card small tappable pop-in', 'data-test': `feel-${p.id}-${f.id}` }, emoji(f.pic, 84), h('span', null, f.word));
+            Object.assign(b.style, { position: 'absolute', width: '118px', minHeight: '0', padding: '10px 4px 8px', left: `${cols[i] + 250 + (k % 3) * 128}px`, top: `${220 + Math.floor(k / 3) * 160}px` });
+            ctx.root.append(b);
+            btns.push(b);
+            ctx.on(b, () => {
+              if (picked[i]) return;
+              picked[i] = f.id;
+              sfx.pop();
+              btns.forEach((o) => { o.classList.add('dim', 'settled'); o.classList.remove('nudge'); });
+              b.classList.remove('dim');
+              b.classList.add('chosen');
+              chimps[i].setMood(f.mood);
+              p.feelings.push({ t: Date.now(), f: f.id });
+              if (p.feelings.length > 200) p.feelings.shift();
+              ctx.tell(`check.${f.id}`);
+              res();
+            });
+          });
+        }),
+    ),
+  );
+  await ctx.prompt('check.ask', [...ctx.root.querySelectorAll('.card')], all);
+  persist();
+  session.checkedIn = true;
+  await ctx.wait(900);
+  await ctx.say(n === 1 ? `check.r.${picked[0]}` : 'check.r.both');
+  await ctx.wait(400);
+
+  // Anything a grown-up spotted in real life since last time?
+  const fresh = players.flatMap((p, i) => p.spotted.filter((s) => !s.shown).slice(0, 3).map((s) => ({ p, i, s })));
+  if (fresh.length) {
+    sfx.yay();
+    await ctx.say('spot.intro');
+    for (const { i, s } of fresh) {
+      chimps[i].setMood('joy');
+      sparkles(ctx.root, cols[i] + 130, 560, 7);
+      sfx.sparkle();
+      const known = ['sorry', 'kind', 'no'].includes(s.habit) ? s.habit : 'other';
+      await ctx.say(`spot.${known}`);
+      if (s.clip) {
+        const blob = await getBlob(s.clip);
+        if (blob) await playBlob(blob);
+        ctx.check();
+      }
+      s.shown = true;
+      await ctx.wait(500);
+    }
+    persist();
+  }
+  go('hub');
+}
+
+const PLACES: { id: string; scene: string; pic: EmojiName; label: string; x: number; y: number }[] = [
+  { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry', x: 150, y: 470 },
+  { id: 'kind', scene: 'kind', pic: 'heart', label: 'Kind', x: 540, y: 500 },
+  { id: 'no', scene: 'no', pic: 'biscuit', label: 'No', x: 930, y: 470 },
+];
+
+let welcomed = 0;
+
+/** The treehouse: choose where to play. The sun shows how much playtime is left. */
+export async function hubScene(ctx: Ctx) {
+  if (!session.active) return go('start');
+  if (timeLeft() <= 0) return go('ending');
+  const players = session.players;
+  ctx.root.append(backdrop('hub'));
+  const tint = h('div', { class: 'tint' });
+  const sun = h('div', { class: 'sun' });
+  ctx.root.append(sun, tint);
+  grownButton(ctx);
+
+  const paint = () => {
+    const p = sessionProgress();
+    sun.style.left = `${60 + p * 1040}px`;
+    sun.style.top = `${30 + p * p * 300}px`;
+    const dusk = Math.max(0, (p - 0.65) / 0.35);
+    tint.style.opacity = String(0.7 * dusk);
+  };
+  paint();
+
+  // one flower for every real-life habit a grown-up has spotted
+  const spotted = save.profiles.reduce((t, p) => t + p.spotted.filter((s) => s.shown).length, 0);
+  for (let i = 0; i < Math.min(spotted, 24); i++) {
+    const f = emoji('flower', 44, 'flower');
+    f.style.left = `${30 + ((i * 97) % 1200)}px`;
+    f.style.top = `${722 + ((i * 37) % 40)}px`;
+    f.style.animationDelay = `${i * 0.05}s`;
+    ctx.root.append(f);
+  }
+
+  const places = PLACES.map((pl) => {
+    const b = h('button', { class: 'place tappable pop-in', 'data-test': `place-${pl.id}` }, h('div', { class: 'pic' }, emoji(pl.pic, 96)), h('div', { class: 'label' }, pl.label));
+    b.style.left = `${pl.x}px`;
+    b.style.top = `${pl.y}px`;
+    ctx.root.append(b);
+    return b;
+  });
+
+  const spots = players.length === 1 ? [430] : [430, 830];
+  const chimps = players.map((p, i) => makeChimp(ctx, p, spots[i], 770, 150, i === 1));
+  chimps.forEach((c, i) =>
+    ctx.on(c.el, () => {
+      sfx.boing();
+      c.act(i % 2 ? 'spin' : 'jump', 700);
+    }),
+  );
+  void zoneOf;
+
+  let leaving = false;
+  const timer = window.setInterval(() => {
+    paint();
+    if (leaving) return;
+    if (timeLeft() <= 0) {
+      leaving = true;
+      go('ending');
+    } else if (timeLeft() < 120_000 && !session.warned) {
+      session.warned = true;
+      sfx.chime();
+      ctx.tell('hub.warn');
+    }
+  }, 1000);
+  ctx.onEnd(() => clearInterval(timer));
+
+  if (welcomed !== session.startedAt) {
+    welcomed = session.startedAt;
+    void ctx.say('hub.welcome').catch(() => {});
+  }
+  places.forEach((b) => b.classList.add('nudge'));
+
+  const i = await Promise.race(places.map((b, idx) => ctx.tap(b).then(() => idx)));
+  leaving = true;
+  sfx.pop();
+  places.forEach((b, idx) => idx !== i && b.classList.add('fade-out'));
+  chimps.forEach((c) => c.setMood('joy'));
+  await ctx.say(`hub.${PLACES[i].id}`);
+  go(PLACES[i].scene);
+}

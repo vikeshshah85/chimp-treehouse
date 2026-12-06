@@ -1,0 +1,36 @@
+import '@fontsource/andika/latin-400.css';
+import '@fontsource/andika/latin-700.css';
+import './style.css';
+import { go, register } from './core/scene';
+import { mountStage } from './core/stage';
+import { persist, save, session } from './core/store';
+import { loadVoiceIndex } from './core/voice';
+import { discoScene } from './scenes/disco';
+import { galleryScene, iconScene } from './scenes/gallery';
+import { grownupsScene } from './scenes/grownups';
+import { checkinScene, hubScene } from './scenes/hub';
+import { kindScene } from './scenes/kind';
+import { meetScene } from './scenes/meet';
+import { endingScene, noScene } from './scenes/no';
+import { sorryScene } from './scenes/sorry';
+import { startScene, whoScene } from './scenes/start';
+
+register('start', startScene);
+register('who', whoScene);
+register('meet', meetScene);
+register('checkin', checkinScene);
+register('hub', hubScene);
+register('sorry', sorryScene);
+register('kind', kindScene);
+register('no', noScene);
+register('ending', endingScene);
+register('disco', discoScene);
+register('grownups', grownupsScene);
+register('gallery', galleryScene);
+register('icon', iconScene);
+
+mountStage(document.getElementById('app')!);
+// Hooks used by the automated play-through.
+(window as any).__game = { save, session, go, persist };
+
+void loadVoiceIndex().finally(() => go('start'));
