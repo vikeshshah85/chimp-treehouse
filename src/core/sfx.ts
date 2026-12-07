@@ -69,8 +69,9 @@ export const sfx = {
   place: () => { tone({ f: 300, d: 0.07, type: 'triangle', v: 0.3 }); noise(0.05, 0.12, 900); },
   whoosh: () => noise(0.35, 0.25, 2400, 0, 'bandpass'),
   crash: () => {
-    noise(0.5, 0.45, 700);
-    for (let i = 0; i < 5; i++) tone({ f: 140 + Math.random() * 120, to: 70, d: 0.14, type: 'triangle', v: 0.3, at: 0.05 + i * 0.07 });
+    // a soft tumble, not a bang: nothing in the game should startle
+    noise(0.45, 0.26, 600);
+    for (let i = 0; i < 5; i++) tone({ f: 140 + Math.random() * 120, to: 70, d: 0.14, type: 'triangle', v: 0.2, at: 0.05 + i * 0.07 });
   },
   stop: () => { tone({ f: N(0), d: 0.18, type: 'square', v: 0.16 }); tone({ f: N(-5), d: 0.3, type: 'square', v: 0.16, at: 0.16 }); },
   heart: () => { tone({ f: N(12), d: 0.5, v: 0.22 }); tone({ f: N(16), d: 0.6, v: 0.18, at: 0.1 }); tone({ f: N(19), d: 0.7, v: 0.16, at: 0.2 }); },

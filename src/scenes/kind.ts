@@ -4,7 +4,7 @@ import { glide } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, session } from '../core/store';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, sparkles } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, sparkles, tapItem } from '../ui/parts';
 import { type Actor, chooseStep, hugStep, pickStep, stopStep } from '../ui/routine';
 
 /** A villager with a sad picture and a happy picture. */
@@ -58,36 +58,35 @@ export async function kindScene(ctx: Ctx) {
   sfx.sad();
   await ctx.say('k.intro');
   await ctx.say('k.tort', v);
-  lead.chimp.setMood('want');
+  // every chimp would rather play, so every child has a Stop and a Hug to do
+  actors.forEach((a) => a.chimp.setMood('want'));
   sfx.uhoh();
   await ctx.say('k.chimpno', lead.chimp);
 
-  await stopStep(ctx, [lead]);
-  await hugStep(ctx, [lead]);
+  await stopStep(ctx, actors);
+  await hugStep(ctx, actors);
   const home = { left: lead.chimp.el.offsetLeft, top: lead.chimp.el.offsetTop };
   await chooseStep(ctx, lead, [
     {
       id: 'play', pic: 'run', line: 'k.c.play',
       bad: async () => {
-        lead.chimp.setMood('excited');
-        const ball = emoji('ball', 70, 'abs bob');
-        const away = lead.chimp.el.offsetLeft < 640 ? -40 : 1090;
-        await glide(lead.chimp.el, away, home.top, 500);
-        ball.style.left = `${away + (away < 0 ? 200 : -60)}px`;
-        ball.style.top = '660px';
+        // deliberately dull: no bounce, no sound; playing alone just isn't much fun
+        const side = lead.chimp.el.offsetLeft < 640 ? -1 : 1;
+        const ball = emoji('ball', 70, 'abs');
+        Object.assign(ball.style, { left: `${home.left + (side < 0 ? -40 : 200)}px`, top: '665px', zIndex: '9' });
         ctx.root.append(ball);
-        sfx.boing();
-        await ctx.wait(900);
+        await glide(lead.chimp.el, home.left + side * 60, home.top, 900, 'ease-in-out');
         lead.chimp.setMood('sad');
         await ctx.say('k.play.result');
+        await ctx.say('k.play.result2');
         ball.remove();
-        await glide(lead.chimp.el, home.left, home.top, 500);
+        await glide(lead.chimp.el, home.left, home.top, 700, 'ease-in-out');
         lead.chimp.setMood('oops');
       },
     },
     { id: 'help', pic: 'heart', line: 'k.c.help' },
   ]);
-  lead.chimp.setMood('happy');
+  actors.forEach((a) => a.chimp.setMood('happy'));
   await ctx.say('k.ask', lead.chimp);
   await ctx.say('k.yes', v);
 
@@ -96,14 +95,13 @@ export async function kindScene(ctx: Ctx) {
   Object.assign(basket.style, { left: `${bx - 65}px`, top: '640px', zIndex: '9' });
   ctx.root.append(basket);
   const spots = duo
-    ? [[330, 700], [420, 650], [500, 715], [780, 715], [860, 650], [950, 700]]
-    : [[400, 700], [470, 650], [540, 715], [600, 655], [1090, 700], [1160, 655]];
+    ? [[330, 700], [420, 640], [510, 712], [770, 712], [860, 640], [950, 700]]
+    : [[400, 700], [480, 640], [560, 712], [620, 630], [1090, 700], [1170, 640]];
   let left = spots.length;
   const apples = spots.map(([x, y], i) => {
-    const a = emoji('apple', 78, 'abs tappable pop-in');
-    a.style.pointerEvents = 'auto';
-    a.dataset.test = 'apple';
-    Object.assign(a.style, { left: `${x - 39}px`, top: `${y - 39}px`, zIndex: '10', animationDelay: `${i * 0.08}s` });
+    const a = tapItem('apple', 78, x, y, 'apple');
+    a.style.zIndex = '10';
+    a.style.animationDelay = `${i * 0.08}s`;
     ctx.root.append(a);
     return a;
   });
@@ -114,8 +112,9 @@ export async function kindScene(ctx: Ctx) {
         if (gone) return;
         gone = true;
         a.classList.remove('nudge');
+        a.classList.add('settled');
         sfx.pop();
-        await glide(a, bx - 39, 650, 420);
+        await moveTo(a, bx, 690, 420);
         sfx.drop();
         a.remove();
         basket.classList.remove('pop-in');
@@ -135,15 +134,13 @@ export async function kindScene(ctx: Ctx) {
 
   // ----- 2. the hedgehog is all alone -----
   v = villager(ctx, 'hedgehog', vx, 745, 260);
-  const ball = emoji('ball', 92, 'abs tappable pop-in');
-  ball.style.pointerEvents = 'auto';
-  ball.dataset.test = 'ball';
   const hand = (a: Actor) => {
     const c = centreOf(a.chimp.el);
-    return { x: c.x + (c.x < vx ? 120 : -120), y: 640 };
+    return { x: c.x + (c.x < vx ? 130 : -130), y: 640 };
   };
   const start = hand(second);
-  Object.assign(ball.style, { left: `${start.x - 46}px`, top: `${start.y - 46}px`, zIndex: '10' });
+  const ball = tapItem('ball', 96, start.x, start.y, 'ball');
+  ball.style.zIndex = '10';
   ctx.root.append(ball);
   await ctx.prompt('k.hedge.see', [ball], ctx.tap(ball));
   sfx.pop();
@@ -155,16 +152,17 @@ export async function kindScene(ctx: Ctx) {
   const throws = duo ? 4 : 3;
   let thrower = second;
   for (let t = 0; t < throws; t++) {
-    await ctx.prompt('k.catch', [ball], ctx.tap(ball));
+    // the instruction is spoken for the first throw only; after that the ball just wiggles
+    await ctx.prompt('k.catch', [ball], ctx.tap(ball), undefined, t > 0);
     thrower.chimp.act('jump');
     sfx.whoosh();
-    await glide(ball, vx - 46, 560, 420, 'ease-out');
+    await moveTo(ball, vx, 600, 420, 'ease-out');
     sfx.boing();
     v.el.classList.remove('bob');
     await ctx.wait(250);
     thrower = actors.find((a) => a !== thrower) ?? thrower;
     const to = hand(thrower);
-    await glide(ball, to.x - 46, to.y - 46, 420, 'ease-in');
+    await moveTo(ball, to.x, to.y, 420, 'ease-in');
     sfx.pop();
   }
   ball.remove();

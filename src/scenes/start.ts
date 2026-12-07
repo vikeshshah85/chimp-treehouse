@@ -74,7 +74,9 @@ export async function whoScene(ctx: Ctx) {
       k.el.style.pointerEvents = 'none';
       card.append(k.el);
     });
-    card.append(h('div', { class: 'name' }, label));
+    const name = h('div', { class: 'name' }, label);
+    if (label.length > 7) name.style.fontSize = label.length > 10 ? '27px' : '35px';
+    card.append(name);
     ctx.root.append(card);
     return card;
   };

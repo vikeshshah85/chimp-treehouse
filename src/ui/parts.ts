@@ -2,6 +2,7 @@ import { emoji, type EmojiName } from '../art/emoji';
 import { Chimp } from '../chars/chimp';
 import { kidFace, KidPuppet } from '../chars/kid';
 import { h, rand, svg } from '../core/dom';
+import { glide } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { type Profile, session } from '../core/store';
@@ -107,11 +108,11 @@ export function puff(root: HTMLElement, x: number, y: number, text = 'Grr!') {
 
 /** A name tag that tells each child which side is theirs. */
 export function banner(p: Profile, z: Zone) {
-  const b = h('div', { class: 'banner' }, kidFace(p.kid, 44), p.name);
+  // sits along the bottom of the child's half, clear of the caption and cards; grows with the name
+  const b = h('div', { class: 'banner' }, kidFace(p.kid, 40), h('span', null, p.name));
   b.style.background = p.color;
-  b.style.left = `${z.cx - 100}px`;
-  b.style.minWidth = '200px';
-  b.style.justifyContent = 'flex-start';
+  b.style.left = `${z.cx}px`;
+  if (p.name.length > 9) b.style.fontSize = '22px';
   return b;
 }
 export function banners(ctx: Ctx, players: Profile[]) {
@@ -122,11 +123,25 @@ export function banners(ctx: Ctx, players: Profile[]) {
 
 export function tickButton(x: number, y: number) {
   const b = h('button', { class: 'round-btn go tappable pop-in', 'data-test': 'tick' });
-  b.append(svg(`<svg viewBox="0 0 60 60" width="64" height="64"><path d="M12 32 L26 46 L50 16" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`));
-  b.style.left = `${x - 55}px`;
-  b.style.top = `${y - 55}px`;
+  b.append(svg(`<svg viewBox="0 0 60 60" width="76" height="76"><path d="M12 32 L26 46 L50 16" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`));
+  b.style.left = `${x - 65}px`;
+  b.style.top = `${y - 65}px`;
   return b;
 }
+
+/**
+ * A small picture a child taps (an apple, a biscuit, the ball). The picture can be small,
+ * but the touch area around it is never less than about 2 cm (130 stage px).
+ */
+export function tapItem(pic: EmojiName, size: number, cx: number, cy: number, test: string) {
+  const box = Math.max(size, 130);
+  const el = h('div', { class: 'abs tappable pop-in', 'data-test': test }, emoji(pic, size));
+  Object.assign(el.style, { left: `${cx - box / 2}px`, top: `${cy - box / 2}px`, width: `${box}px`, height: `${box}px`, display: 'grid', placeItems: 'center' });
+  return el;
+}
+/** Glide an element so its centre lands on a point. */
+export const moveTo = (el: HTMLElement, cx: number, cy: number, ms?: number, ease?: string) =>
+  glide(el, cx - el.offsetWidth / 2, cy - el.offsetHeight / 2, ms, ease);
 
 /** Little house button: back to the treehouse. */
 export function homeButton(ctx: Ctx) {

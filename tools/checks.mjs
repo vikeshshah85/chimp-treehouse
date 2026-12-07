@@ -14,8 +14,9 @@ async function open(fast, setup) {
   await page.waitForFunction(() => window.__scene === 'start');
   await page.evaluate((setup) => {
     const g = window.__game;
+    const names = ['Finley', 'Poppy'];
     g.save.setup = true;
-    g.save.profiles[0].name = 'Kai'; g.save.profiles[1].name = 'Lay';
+    g.save.profiles[0].name = names[0]; g.save.profiles[1].name = names[1];
     g.save.profiles.forEach((p) => (p.met = true));
     if (setup.locked) g.save.lockedUntil = Date.now() + 3600_000;
     g.persist();

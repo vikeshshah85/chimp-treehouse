@@ -73,11 +73,13 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
     kids.forEach((k) => k.showBrain('red'));
     chimps.forEach((c) => c.setMood('excited'));
     await ctx.say('meet.5');
+    await ctx.say('meet.5b');
     chimps.forEach((c) => c.setMood('want'));
     sfx.uhoh();
     await ctx.say('meet.want', chimps[0]);
     kids.forEach((k) => k.showBrain('both'));
     await ctx.say('meet.6');
+    await ctx.say('meet.6b');
     chimps.forEach((c) => c.setMood('happy'));
 
     // 3. the three steps
@@ -123,8 +125,8 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
     if (step === 'fur') {
       FURS.forEach((fur, k) => {
         const b = h('button', { class: 'swatch', 'data-test': `fur-${p.id}-${k}` });
-        Object.assign(b.style, { width: '100px', height: '100px', borderRadius: '50%', background: fur, border: '8px solid #fff', boxShadow: '0 6px 0 rgba(0,0,0,.18)' });
-        add(b, x0 + (k % 3) * 120, 230 + Math.floor(k / 3) * 125);
+        Object.assign(b.style, { width: '112px', height: '112px', borderRadius: '50%', background: fur, border: '8px solid #fff', boxShadow: '0 6px 0 rgba(0,0,0,.18)' });
+        add(b, x0 + (k % 3) * 124, 215 + Math.floor(k / 3) * 132);
         ctx.on(b, () => {
           p.chimp.fur = fur;
           chimp.setLook(p.chimp);
@@ -157,10 +159,10 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
       const btns: HTMLElement[] = [];
       mine.forEach((name, k) => {
         const b = h('button', { 'data-test': `name-${p.id}-${k}` }, name);
-        Object.assign(b.style, { width: '172px', height: '86px', borderRadius: '26px', background: '#fff', border: '6px solid #fff', boxShadow: '0 6px 0 rgba(0,0,0,.16)', fontSize: '36px', fontWeight: '700' });
+        Object.assign(b.style, { width: '172px', height: '104px', borderRadius: '26px', background: '#fff', border: '6px solid #fff', boxShadow: '0 6px 0 rgba(0,0,0,.16)', fontSize: '36px', fontWeight: '700' });
         if (name === p.chimp.name) b.style.borderColor = '#58c96b';
         btns.push(b);
-        add(b, x0 - 6 + (k % 2) * 186, 210 + Math.floor(k / 2) * 108);
+        add(b, x0 - 6 + (k % 2) * 186, 196 + Math.floor(k / 2) * 120);
         ctx.on(b, () => {
           p.chimp.name = name;
           btns.forEach((o) => (o.style.borderColor = '#fff'));
@@ -180,7 +182,7 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
     const ticks = players.map((p, i) => {
       const els = stepOptions(step, p, i, chimps[i]);
       all.push(...els);
-      const t = tickButton(cols[i] + 440, 690);
+      const t = tickButton(cols[i] + 440, 668);
       t.dataset.test = `tick-${p.id}`;
       ctx.root.append(t);
       return { t, els };

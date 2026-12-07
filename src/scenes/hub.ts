@@ -26,6 +26,7 @@ export async function checkinScene(ctx: Ctx) {
   const cols = players.map((_, i) => (n === 1 ? 320 : zoneOf(i, 2).x0));
   const chimps = players.map((p, i) => makeChimp(ctx, p, cols[i] + 130, 750, 210));
   const picked: string[] = [];
+  const faces = new Map<string, HTMLElement[]>();
 
   const all = Promise.all(
     players.map(
@@ -34,9 +35,10 @@ export async function checkinScene(ctx: Ctx) {
           const btns: HTMLElement[] = [];
           FEELINGS.forEach((f, k) => {
             const b = h('button', { class: 'card small tappable pop-in', 'data-test': `feel-${p.id}-${f.id}` }, emoji(f.pic, 84), h('span', null, f.word));
-            Object.assign(b.style, { position: 'absolute', width: '118px', minHeight: '0', padding: '10px 4px 8px', left: `${cols[i] + 250 + (k % 3) * 128}px`, top: `${220 + Math.floor(k / 3) * 160}px` });
+            Object.assign(b.style, { position: 'absolute', width: '124px', minHeight: '0', padding: '10px 4px 8px', left: `${cols[i] + 240 + (k % 3) * 132}px`, top: `${220 + Math.floor(k / 3) * 160}px` });
             ctx.root.append(b);
             btns.push(b);
+            faces.set(f.id, [...(faces.get(f.id) ?? []), b]);
             ctx.on(b, () => {
               if (picked[i]) return;
               picked[i] = f.id;
@@ -47,18 +49,22 @@ export async function checkinScene(ctx: Ctx) {
               chimps[i].setMood(f.mood);
               p.feelings.push({ t: Date.now(), f: f.id });
               if (p.feelings.length > 200) p.feelings.shift();
-              ctx.tell(`check.${f.id}`);
               res();
             });
           });
         }),
     ),
   );
-  await ctx.prompt('check.ask', [...ctx.root.querySelectorAll('.card')], all);
+  await ctx.promptEach('check.ask', FEELINGS.map((f) => ({ line: `check.${f.id}`, targets: faces.get(f.id) ?? [] })), all);
   persist();
   session.checkedIn = true;
-  await ctx.wait(900);
-  await ctx.say(n === 1 ? `check.r.${picked[0]}` : 'check.r.both');
+  await ctx.wait(400);
+  // say each pick back and accept it, whatever it is
+  if (n === 1) await ctx.say(`check.r.${picked[0]}`);
+  else {
+    for (const id of [...new Set(picked)]) await ctx.say(`check.${id}`);
+    await ctx.say('check.r.both');
+  }
   await ctx.wait(400);
 
   // Anything a grown-up spotted in real life since last time?
@@ -109,7 +115,7 @@ export async function hubScene(ctx: Ctx) {
     sun.style.left = `${60 + p * 1040}px`;
     sun.style.top = `${30 + p * p * 300}px`;
     const dusk = Math.max(0, (p - 0.65) / 0.35);
-    tint.style.opacity = String(0.7 * dusk);
+    tint.style.opacity = String(0.55 * dusk);
   };
   paint();
 
@@ -148,21 +154,24 @@ export async function hubScene(ctx: Ctx) {
     if (timeLeft() <= 0) {
       leaving = true;
       go('ending');
-    } else if (timeLeft() < 120_000 && !session.warned) {
-      session.warned = true;
-      sfx.chime();
-      ctx.tell('hub.warn');
     }
   }, 1000);
   ctx.onEnd(() => clearInterval(timer));
 
-  if (welcomed !== session.startedAt) {
-    welcomed = session.startedAt;
-    void ctx.say('hub.welcome').catch(() => {});
+  const firstVisit = welcomed !== session.startedAt;
+  welcomed = session.startedAt;
+  // a warning before the end, said in full before anything else, so stopping is never a surprise
+  if (timeLeft() < 180_000 && !session.warned) {
+    session.warned = true;
+    sfx.chime();
+    await ctx.say('hub.warn');
   }
-  places.forEach((b) => b.classList.add('nudge'));
-
-  const i = await Promise.race(places.map((b, idx) => ctx.tap(b).then(() => idx)));
+  // each place is named aloud while it wiggles, so a child who cannot read can still choose
+  const i = await ctx.promptEach(
+    firstVisit ? 'hub.welcome' : 'hub.where',
+    PLACES.map((pl, k) => ({ line: `hub.${pl.id}`, targets: [places[k]] })),
+    Promise.race(places.map((b, idx) => ctx.tap(b).then(() => idx))),
+  );
   leaving = true;
   sfx.pop();
   places.forEach((b, idx) => idx !== i && b.classList.add('fade-out'));

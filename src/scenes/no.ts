@@ -1,12 +1,11 @@
 import { art, backdrop, emoji, type EmojiName } from '../art/emoji';
 import { h } from '../core/dom';
-import { glide } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { lockUntilTomorrow, notePlay, persist, save, session } from '../core/store';
 import { lineText } from '../core/voice';
 import { grownButton } from '../ui/grown';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, sparkles } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, sparkles, tapItem } from '../ui/parts';
 import { type Actor, grumbleStep, hugStep, pickStep, stopStep } from '../ui/routine';
 
 function owl(ctx: Ctx, cx: number, footY: number, size = 300) {
@@ -36,7 +35,7 @@ export async function noScene(ctx: Ctx) {
   const { players, duo, actors } = actorsFor(ctx);
   banners(ctx, players);
   homeButton(ctx);
-  const nana = owl(ctx, 640, 650, 290);
+  const nana = owl(ctx, 640, 585, 250);
 
   // a little table with a plate of biscuits
   const table = h('div', { class: 'abs' });
@@ -49,11 +48,9 @@ export async function noScene(ctx: Ctx) {
   const total = per * actors.length;
   let eaten = 0;
   const biscuits = Array.from({ length: total }, (_, i) => {
-    const b = emoji('biscuit', 76, 'abs tappable pop-in');
-    b.style.pointerEvents = 'auto';
-    b.dataset.test = 'biscuit';
     const x = 640 + (i - (total - 1) / 2) * 50;
-    Object.assign(b.style, { left: `${x - 38}px`, top: `${578 - (i % 2) * 14}px`, zIndex: '6' });
+    const b = tapItem('biscuit', 76, x, 616 - (i % 2) * 14, 'biscuit');
+    b.style.zIndex = '6';
     ctx.root.append(b);
     return b;
   });
@@ -67,7 +64,7 @@ export async function noScene(ctx: Ctx) {
         const who = actors[duo ? (i < per ? 0 : 1) : 0];
         const c = centreOf(who.chimp.el);
         sfx.pop();
-        await glide(b, c.x - 38, c.y - 60, 420);
+        await moveTo(b, c.x, c.y - 22, 420);
         b.remove();
         sfx.munch();
         who.chimp.setMood('joy');
@@ -88,8 +85,8 @@ export async function noScene(ctx: Ctx) {
   await ctx.say('n.want', actors[actors.length - 1].chimp);
 
   // 1 grumble, 2 stop and accept, 3 new plan
-  await grumbleStep(ctx, actors, 'n.grumble');
-  await stopStep(ctx, actors, 'n.enough');
+  await grumbleStep(ctx, actors, 'r.grumble');
+  await stopStep(ctx, actors, 'r.enough');
   await hugStep(ctx, actors, 'n.hug');
   await ctx.say('n.accept', actors[0].chimp);
 
@@ -128,7 +125,7 @@ const REAL_PLANS: { id: string; pic: EmojiName; line: string }[] = [
   { id: 'book', pic: 'book', line: 'e.p.book' },
   { id: 'build', pic: 'bricks', line: 'e.p.build' },
   { id: 'draw', pic: 'crayon', line: 'e.p.draw' },
-  { id: 'cuddle', pic: 'cuddle', line: 'e.p.cuddle' },
+  { id: 'hug', pic: 'cuddle', line: 'e.p.hug' },
   { id: 'help', pic: 'cook', line: 'e.p.help' },
 ];
 
@@ -142,7 +139,7 @@ export async function endingScene(ctx: Ctx) {
   night.style.opacity = '0';
   night.style.transition = 'opacity 2.5s';
   const tint = h('div', { class: 'tint' });
-  tint.style.opacity = '0.7';
+  tint.style.opacity = '0.55';
   ctx.root.append(day, night, tint);
   const { players, actors } = actorsFor(ctx);
   banners(ctx, players);
@@ -157,8 +154,8 @@ export async function endingScene(ctx: Ctx) {
   sfx.uhoh();
   await ctx.say('e.want', actors[0].chimp);
 
-  await grumbleStep(ctx, actors, 'e.grumble');
-  await stopStep(ctx, actors, 'e.stop');
+  await grumbleStep(ctx, actors, 'r.grumble');
+  await stopStep(ctx, actors, 'r.enough');
   await hugStep(ctx, actors, 'e.hug');
   await ctx.say('e.accept', actors[0].chimp);
   nana.el.classList.add('fade-out');

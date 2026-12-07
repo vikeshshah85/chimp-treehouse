@@ -5,7 +5,7 @@ import { go, type Ctx } from '../core/scene';
 import { type KidLook, persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
 
 const FEEL: Record<string, string> = { happy: 'Happy', sad: 'Sad', cross: 'Cross', worried: 'Worried', excited: 'Excited', tired: 'Tired' };
-const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a cuddle', help: 'Help a grown-up' };
+const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a hug', hug: 'Have a hug', help: 'Help a grown-up' };
 const HABIT: Record<string, string> = { sorry: 'Said sorry', kind: 'Was kind', no: 'Accepted "no"', other: 'Looked after their chimp' };
 const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 

@@ -141,7 +141,7 @@ export class Ctx {
    * Ask the child to do something: speak the prompt, make the target wiggle,
    * and repeat the prompt if nothing happens for a while.
    */
-  async prompt<T>(id: string, targets: Element[], action: Promise<T>, by?: Talker): Promise<T> {
+  async prompt<T>(id: string, targets: Element[], action: Promise<T>, by?: Talker, quiet = false): Promise<T> {
     this.check();
     let finished = false;
     const stop = () => {
@@ -151,7 +151,8 @@ export class Ctx {
     action.then(stop, stop);
     const nag = async () => {
       try {
-        await this.say(id, by);
+        // quiet: the child has just heard this, so wiggle first and only speak if they are stuck
+        if (!quiet) await this.say(id, by);
         while (!finished && this.alive) {
           targets.forEach((t) => t.isConnected && !t.classList.contains('settled') && t.classList.add('nudge'));
           await this.wait(FAST ? 400 : 8000, true);

@@ -119,8 +119,8 @@ async function playUntil(until, prefer = [], label = '') {
 try {
   // first run: grown-up set-up
   await playUntil(['grownups'], ['[data-test="play"]']);
-  await page.fill('[data-test="name-p1"]', 'Kai');
-  await page.fill('[data-test="name-p2"]', 'Lay');
+  await page.fill('[data-test="name-p1"]', 'Finley');
+  await page.fill('[data-test="name-p2"]', 'Poppy');
   await snap('grownups');
   await page.click('[data-test="gu-close"]');
   await playUntil(['who'], ['[data-test="play"]']);
