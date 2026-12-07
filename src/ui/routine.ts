@@ -129,7 +129,7 @@ export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line
     const cards = [...map.values()];
     const picked = await ctx.promptEach(
       first ? line : 'r.again',
-      order.map((c) => ({ line: c.line, targets: [map.get(c.id)!] })),
+      order.map((c) => ({ line: c.line, targets: [map.get(c.id)!], by: talkerFor(c.line, actor) })),
       Promise.race(order.map((c) => ctx.tap(map.get(c.id)!).then(() => c))),
     );
     sfx.pop();

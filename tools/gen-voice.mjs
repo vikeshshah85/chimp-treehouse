@@ -44,29 +44,45 @@ const stamps = fs.existsSync(stampFile) ? JSON.parse(fs.readFileSync(stampFile, 
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 
 let made = 0;
+const jobs = [];
 for (const [id, [voice, raw]] of Object.entries(LINES)) {
-  if (only && !id.startsWith(only)) continue;
+  // each child's chimp has its own voice, so chimp lines are recorded twice: id.a and id.b
+  if (voice === 'chimp' || voice === 'friend') jobs.push([`${id}.a`, 'chimpA', raw], [`${id}.b`, 'chimpB', raw]);
+  else jobs.push([id, voice, raw]);
+}
+const dry = process.argv.includes('--dry');
+let chars = 0;
+for (const [file, voice, raw] of jobs) {
+  if (only && !file.startsWith(only)) continue;
   const v = cfg.voices[voice];
   if (!v?.id) {
-    console.log(`skip ${id}: no voice set for "${voice}" in tools/voices.json`);
+    console.log(`skip ${file}: no voice set for "${voice}"`);
     continue;
   }
   const text = raw.replace(/\*/g, '');
-  const stamp = crypto.createHash('sha1').update(JSON.stringify([text, v, cfg.model])).digest('hex');
-  const file = `${dir}/${id}.mp3`;
-  if (stamps[id] === stamp && fs.existsSync(file)) continue;
+  const stamp = crypto.createHash('sha1').update(JSON.stringify([text, v.id, v.settings ?? cfg.settings, cfg.model])).digest('hex');
+  const out = `${dir}/${file}.mp3`;
+  if (stamps[file] === stamp && fs.existsSync(out)) continue;
+  chars += text.length;
+  if (dry) continue;
   const r = await fetch(`${api}/text-to-speech/${v.id}?output_format=mp3_44100_128`, {
     method: 'POST',
     headers,
     body: JSON.stringify({ text, model_id: cfg.model, voice_settings: v.settings ?? cfg.settings }),
   });
-  if (!r.ok) throw new Error(`${id}: HTTP ${r.status} ${await r.text()}`);
-  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
-  stamps[id] = stamp;
+  if (!r.ok) throw new Error(`${file}: HTTP ${r.status} ${await r.text()}`);
+  fs.writeFileSync(out, Buffer.from(await r.arrayBuffer()));
+  stamps[file] = stamp;
   fs.writeFileSync(stampFile, JSON.stringify(stamps, null, 1));
   made++;
-  console.log('recorded', id);
+  console.log('recorded', file);
 }
-const have = Object.keys(LINES).filter((id) => fs.existsSync(`${dir}/${id}.mp3`));
+if (dry) console.log(`dry run: ${chars} characters would be recorded`);
+// remove recordings whose line no longer exists
+const wanted = new Set(jobs.map((j) => j[0]));
+for (const f of fs.readdirSync(dir)) {
+  if (f.endsWith('.mp3') && !wanted.has(f.slice(0, -4))) fs.unlinkSync(`${dir}/${f}`);
+}
+const have = [...wanted].filter((f) => fs.existsSync(`${dir}/${f}.mp3`));
 fs.writeFileSync(`${dir}/index.json`, JSON.stringify(have));
-console.log(`${made} recorded, ${have.length} of ${Object.keys(LINES).length} lines have a voice file.`);
+console.log(`${made} recorded, ${have.length} of ${wanted.size} recordings present.`);

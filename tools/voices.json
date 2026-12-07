@@ -1,13 +1,38 @@
 {
   "model": "eleven_multilingual_v2",
-  "settings": { "stability": 0.5, "similarity_boost": 0.8, "style": 0.3 },
+  "settings": {
+    "stability": 0.5,
+    "similarity_boost": 0.8,
+    "style": 0.3
+  },
   "voices": {
-    "nar": { "id": "", "note": "Narrator: warm, clear, British" },
-    "chimp": { "id": "", "note": "The player's chimp: young, cheeky" },
-    "friend": { "id": "", "note": "The other chimp: young, a little softer" },
-    "keeper": { "id": "", "note": "Nana Owl: gentle grandmother" },
-    "v1": { "id": "", "note": "Tortoise: slow, kind, older" },
-    "v2": { "id": "", "note": "Hedgehog: small child" },
-    "v3": { "id": "", "note": "Frog: shy, bright" }
+    "nar": {
+      "id": "Xb7hH8MSUJpSbSDYk0k2",
+      "note": "Alice: clear British narrator"
+    },
+    "chimpA": {
+      "id": "IKne3meq5aSn9XLyUdCD",
+      "note": "Charlie: young, energetic"
+    },
+    "chimpB": {
+      "id": "cgSgspJ2msm6clMCkdW9",
+      "note": "Jessica: playful, bright"
+    },
+    "keeper": {
+      "id": "pFZP5JQG7iQjIQuC4Bku",
+      "note": "Lily: Nana Owl"
+    },
+    "v1": {
+      "id": "JBFqnCBsd6RMkjVDRZzb",
+      "note": "George: tortoise"
+    },
+    "v2": {
+      "id": "FGY2WhTYpPnrIDTdsKH5",
+      "note": "Laura: hedgehog"
+    },
+    "v3": {
+      "id": "dqdOhmL2BvMSx2KtSAtN",
+      "note": "Ali: frog"
+    }
   }
 }

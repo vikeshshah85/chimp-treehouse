@@ -193,6 +193,7 @@ export function makeChimp(ctx: Ctx, p: Profile, cx: number, footY = 745, size = 
   stand(c.el, cx, footY);
   c.flip(facingLeft);
   c.el.dataset.test = `chimp-${p.id}`;
+  c.voiceTag = p.id === 'p1' ? 'a' : 'b';
   ctx.root.append(c.el);
   ctx.onEnd(() => c.destroy());
   return c;

@@ -131,6 +131,8 @@ const BODY = (id: number) => `
 export class Chimp implements Talker {
   el: HTMLDivElement;
   mood: Mood = 'happy';
+  /** which recorded voice this chimp speaks with */
+  voiceTag?: string;
   private blinkTimer = 0;
   private talkTimer = 0;
   private actTimer = 0;

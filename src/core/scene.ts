@@ -5,7 +5,8 @@ import { caption, FAST, hush, speak } from './voice';
 /** Thrown inside a scene's script when the scene has been left. */
 export class Cancel extends Error {}
 
-export interface Talker { talk(on: boolean): void }
+/** Something that speaks. voiceTag picks which recording of a chimp line to use ('a' or 'b'). */
+export interface Talker { talk(on: boolean): void; voiceTag?: string }
 
 /** A running scene. Every helper stops quietly once the scene ends. */
 export class Ctx {
@@ -51,14 +52,14 @@ export class Ctx {
   /** Speak a line and wait for it to finish. */
   async say(id: string, by?: Talker): Promise<void> {
     this.check();
-    await speak(id, by ? (on) => by.talk(on) : undefined);
+    await speak(id, by ? (on) => by.talk(on) : undefined, by?.voiceTag);
     this.check();
   }
 
   /** Speak a line without waiting. */
   tell(id: string, by?: Talker) {
     if (!this.alive) return;
-    void speak(id, by ? (on) => by.talk(on) : undefined);
+    void speak(id, by ? (on) => by.talk(on) : undefined, by?.voiceTag);
   }
 
   /** Wait for a tap on an element (fires on touch-down). */
@@ -115,7 +116,7 @@ export class Ctx {
             if (finished || !this.alive) return;
             clear();
             item.targets.filter(live).forEach((t) => t.classList.add('reading'));
-            await this.say(item.line);
+            await this.say(item.line, item.by);
             if (finished || !this.alive) return;
             await this.wait(220);
           }
@@ -172,7 +173,7 @@ export class Ctx {
   }
 }
 
-export interface Spoken { line: string; targets: Element[] }
+export interface Spoken { line: string; targets: Element[]; by?: Talker }
 
 export type SceneFn = (ctx: Ctx, params?: any) => Promise<void> | void;
 const scenes: Record<string, SceneFn> = {};

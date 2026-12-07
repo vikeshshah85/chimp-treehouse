@@ -67,7 +67,7 @@ export const lineText = (id: string) => (LINES[id]?.[1] ?? id).replace(/\*/g, ''
  * Speak a line. Resolves when it has finished (or straight away in fast test mode).
  * The promise never rejects: callers decide whether the scene is still alive.
  */
-export function speak(id: string, onTalk?: (on: boolean) => void): Promise<void> {
+export function speak(id: string, onTalk?: (on: boolean) => void, tag?: string): Promise<void> {
   hush();
   const entry = LINES[id];
   const voice: Voice = entry?.[0] ?? 'nar';
@@ -92,8 +92,10 @@ export function speak(id: string, onTalk?: (on: boolean) => void): Promise<void>
     current = handle;
     onTalk?.(true);
 
-    if (recorded.has(id)) {
-      const a = new Audio(`audio/vo/${id}.mp3`);
+    // a chimp's lines are recorded once per chimp ("id.a", "id.b"), so each keeps its own voice
+    const file = tag && recorded.has(`${id}.${tag}`) ? `${id}.${tag}` : recorded.has(id) ? id : recorded.has(`${id}.a`) ? `${id}.a` : null;
+    if (file) {
+      const a = new Audio(`audio/vo/${file}.mp3`);
       a.onended = finish;
       a.onerror = finish;
       handle.stop = () => {
@@ -124,7 +126,7 @@ export function speak(id: string, onTalk?: (on: boolean) => void): Promise<void>
       clearTimeout(guard);
       window.setTimeout(finish, est);
     }
-    u.pitch = TTS[voice].pitch;
+    u.pitch = (voice === 'chimp' || voice === 'friend') && tag ? (tag === 'b' ? 1.35 : 1.75) : TTS[voice].pitch;
     u.rate = TTS[voice].rate;
     u.onend = finish;
     u.onerror = finish;
