@@ -6,7 +6,7 @@ import { sfx, unlockAudio } from '../core/sfx';
 import { goFullscreen } from '../core/stage';
 import { isLocked, save, session, startSession } from '../core/store';
 import { grownButton } from '../ui/grown';
-import { makeChimp } from '../ui/parts';
+import { makeChimp, stand } from '../ui/parts';
 
 /** Title screen. If today's play has finished, the chimps are asleep until tomorrow. */
 export async function startScene(ctx: Ctx) {
@@ -14,8 +14,16 @@ export async function startScene(ctx: Ctx) {
   session.active = false;
   ctx.root.append(backdrop(locked ? 'night' : 'hub'));
   const [a, b] = save.profiles;
-  const c1 = makeChimp(ctx, a, 300, 750, 250);
-  const c2 = makeChimp(ctx, b, 980, 750, 250, true);
+  const c1 = makeChimp(ctx, a, 330, 750, 230);
+  const c2 = makeChimp(ctx, b, 950, 750, 230, true);
+  // each child stands beside their own chimp
+  if (!locked) {
+    [a, b].forEach((p, i) => {
+      const k = new KidPuppet(p.kid, 235);
+      stand(k.el, i === 0 ? 125 : 1155, 765);
+      ctx.root.append(k.el);
+    });
+  }
   grownButton(ctx);
 
   if (locked) {
@@ -58,10 +66,12 @@ export async function whoScene(ctx: Ctx) {
     card.style.top = '230px';
     card.style.borderColor = who.length === 1 ? who[0].color : '#fff';
     who.forEach((p, i) => {
-      const size = who.length === 1 ? 200 : 140;
+      const size = who.length === 1 ? 210 : 150;
       const k = new KidPuppet(p.kid, size);
-      k.el.style.left = who.length === 1 ? '41px' : `${8 + i * 128}px`;
-      k.el.style.top = who.length === 1 ? '22px' : '74px';
+      const w = parseFloat(k.el.style.width);
+      k.el.style.left = who.length === 1 ? `${141 - w / 2}px` : `${71 + i * 140 - w / 2}px`;
+      k.el.style.top = who.length === 1 ? '14px' : '78px';
+      k.el.style.pointerEvents = 'none';
       card.append(k.el);
     });
     card.append(h('div', { class: 'name' }, label));

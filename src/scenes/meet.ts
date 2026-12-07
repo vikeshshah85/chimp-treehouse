@@ -33,7 +33,9 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
       return k;
     });
     players.forEach((p, i) => {
-      const c = makeChimp(ctx, p, cols[i] + 230, 600, 150);
+      // only the top of the chimp's head peeks out above the child's hair
+      const kidTop = kids[i].el.offsetTop + kids[i].headTop;
+      const c = makeChimp(ctx, p, cols[i] + 230, kidTop + 150 * 1.22 * 0.62, 150);
       c.el.style.zIndex = '2';
       c.el.classList.add('wobble');
       chimps.push(c);

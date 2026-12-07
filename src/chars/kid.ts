@@ -6,6 +6,17 @@ export const HAIRS = ['#1f1a17', '#3a2a22', '#6b4226', '#a8672e', '#e0b55a', '#c
 export const HAIR_STYLES = ['short', 'curly', 'long', 'bunches', 'bun'];
 export const TOPS = ['#3fb8af', '#ff7a6b', '#ffb92e', '#9b6bf2', '#4f86e8', '#5bb974'];
 
+export type KidMood = 'happy' | 'sad' | 'wow' | 'cheer';
+
+/**
+ * Illustrated portraits in public/art (kid-<id>-happy/wow/cheer.webp).
+ * headX/headY: centre of the head as a fraction of the picture; headR: its radius.
+ */
+export const PORTRAITS: Record<'a' | 'b', { headX: number; headY: number; headR: number }> = {
+  a: { headX: 0.5, headY: 0.215, headR: 0.16 },
+  b: { headX: 0.5, headY: 0.235, headR: 0.175 },
+};
+
 const HAIR: Record<string, { back?: string; front: string }> = {
   short: { front: `<path d="M47 96 Q42 38 100 38 Q158 38 153 96 Q142 64 100 62 Q58 64 47 96 Z"/>` },
   curly: {
@@ -47,19 +58,46 @@ const BODY = `
   </g>
 </svg>`;
 
-/** A simple drawn child. A placeholder until the illustrated portraits are ready. */
+/**
+ * A child in the game: either an illustrated portrait, or a simple drawn figure
+ * that a grown-up can adjust. `size` is roughly the figure's width; it stands about 1.35x that tall.
+ */
 export class KidPuppet {
   el: HTMLDivElement;
-  constructor(public look: KidLook, size = 200) {
+  private pic: 'a' | 'b' | null = null;
+
+  constructor(public look: KidLook, private size = 200) {
     this.el = h('div', { class: 'kid' });
-    this.el.append(svg(BODY));
-    this.el.style.width = `${size}px`;
-    this.el.style.height = `${size * 1.35}px`;
     this.setLook(look);
     this.setMood('happy');
   }
+
   setLook(look: KidLook) {
     this.look = look;
+    this.pic = look.pic === 'a' || look.pic === 'b' ? look.pic : null;
+    const tall = this.size * 1.35;
+    this.el.replaceChildren();
+    this.el.classList.toggle('kid-pic', !!this.pic);
+    if (this.pic) {
+      // square pictures: the figure fills the height
+      this.el.style.width = `${tall}px`;
+      this.el.style.height = `${tall}px`;
+      for (const mood of ['happy', 'wow', 'cheer']) {
+        this.el.append(h('img', { src: `art/kid-${this.pic}-${mood}.webp`, class: `kp kp-${mood}`, draggable: 'false', alt: '' }));
+      }
+      const spot = PORTRAITS[this.pic];
+      const glow = (cls: string, dx: number) => {
+        const g = h('div', { class: `kbrain ${cls}` });
+        const r = spot.headR * 0.42 * tall;
+        Object.assign(g.style, { width: `${r * 2}px`, height: `${r * 2}px`, left: `${(spot.headX + dx * spot.headR) * tall - r}px`, top: `${(spot.headY - spot.headR * 0.35) * tall - r}px` });
+        return g;
+      };
+      this.el.append(glow('kbrain-red', -0.42), glow('kbrain-blue', 0.42));
+      return;
+    }
+    this.el.style.width = `${this.size}px`;
+    this.el.style.height = `${tall}px`;
+    this.el.append(svg(BODY));
     const s = this.el.style;
     s.setProperty('--kskin', look.skin);
     s.setProperty('--khair', look.hair);
@@ -68,10 +106,37 @@ export class KidPuppet {
     this.el.querySelector('.k-hair-back')!.innerHTML = art.back ?? '';
     this.el.querySelector('.k-hair-front')!.innerHTML = art.front;
   }
-  setMood(m: 'happy' | 'sad' | 'wow') {
-    this.el.dataset.mood = m;
+
+  setMood(m: KidMood) {
+    this.el.dataset.mood = this.pic ? (m === 'sad' ? 'happy' : m) : m === 'cheer' ? 'happy' : m;
   }
+
   showBrain(which: 'none' | 'both' | 'red' | 'blue') {
     this.el.dataset.brain = which;
   }
+
+  /** Where the top of the head is, as an offset from the top of the element (for the hiding chimp). */
+  get headTop() {
+    const tall = this.size * 1.35;
+    if (this.pic) return (PORTRAITS[this.pic].headY - PORTRAITS[this.pic].headR) * tall;
+    return (42 / 270) * tall;
+  }
+}
+
+/** A small round picture of a child's face, for name tags. */
+export function kidFace(look: KidLook, d = 34): HTMLElement {
+  const dot = h('div', { class: 'dot' });
+  Object.assign(dot.style, { width: `${d}px`, height: `${d}px`, position: 'relative', overflow: 'hidden', borderRadius: '50%', flex: `0 0 ${d}px` });
+  if (look.pic === 'a' || look.pic === 'b') {
+    const spot = PORTRAITS[look.pic];
+    const full = d / (spot.headR * 2.3); // picture size that makes the head fill the dot
+    const img = h('img', { src: `art/kid-${look.pic}-happy.webp`, draggable: 'false', alt: '' });
+    Object.assign(img.style, { position: 'absolute', width: `${full}px`, height: `${full}px`, left: `${d / 2 - spot.headX * full}px`, top: `${d / 2 - spot.headY * full}px` });
+    dot.append(img);
+  } else {
+    const k = new KidPuppet(look, d * 1.15);
+    Object.assign(k.el.style, { position: 'absolute', left: `${-d * 0.075}px`, top: `${-d * 0.1}px` });
+    dot.append(k.el);
+  }
+  return dot;
 }

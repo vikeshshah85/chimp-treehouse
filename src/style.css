@@ -167,6 +167,12 @@ body.portrait #rotate { display: flex; }
 .kid .k-mouth > * { display: none; stroke: #2b2b3a; stroke-width: 5; stroke-linecap: round; fill: none; }
 .kid .km-wow { fill: #2b2b3a; stroke: none; }
 .kid[data-mood='happy'] .km-happy, .kid[data-mood='sad'] .km-sad, .kid[data-mood='wow'] .km-wow { display: block; }
+.kid .kp { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .2s; }
+.kid[data-mood='happy'] .kp-happy, .kid[data-mood='wow'] .kp-wow, .kid[data-mood='cheer'] .kp-cheer { opacity: 1; }
+.kid .kbrain { position: absolute; border-radius: 50%; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.kid .kbrain-red { background: radial-gradient(circle, #ff3b30 0 45%, rgba(255, 59, 48, 0) 72%); }
+.kid .kbrain-blue { background: radial-gradient(circle, #2f8cff 0 45%, rgba(47, 140, 255, 0) 72%); }
+.kid[data-brain='both'] .kbrain, .kid[data-brain='red'] .kbrain-red, .kid[data-brain='blue'] .kbrain-blue { opacity: .95; animation: pulse 1s ease-in-out infinite alternate; }
 .kid .brain circle { opacity: 0; transition: opacity .5s; }
 .kid .brain-red { fill: #ff3b30; }
 .kid .brain-blue { fill: #2f8cff; }
@@ -214,10 +220,10 @@ body.portrait #rotate { display: flex; }
 .card:active { transform: translateY(5px); }
 
 .banner {
-  position: absolute; top: 96px; height: 52px; padding: 0 22px 0 8px; border-radius: 30px; display: flex; align-items: center; gap: 10px;
+  position: absolute; top: 96px; height: 56px; padding: 0 24px 0 6px; border-radius: 30px; display: flex; align-items: center; gap: 10px;
   font-size: 28px; font-weight: 700; color: #2b2b3a; box-shadow: 0 5px 0 rgba(0, 0, 0, .14); z-index: 15; border: 4px solid #fff;
 }
-.banner .dot { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; }
+.banner .dot { background: #fff; }
 .divider { position: absolute; left: 638px; top: 170px; bottom: 30px; width: 4px; border-radius: 2px; background: rgba(255, 255, 255, .5); }
 
 .heart-token { position: absolute; width: 120px; height: 120px; z-index: 25; touch-action: none; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .18)); }

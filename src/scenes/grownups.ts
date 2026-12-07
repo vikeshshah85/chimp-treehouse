@@ -2,7 +2,7 @@ import { HAIR_STYLES, HAIRS, KidPuppet, SKINS, TOPS } from '../chars/kid';
 import { h } from '../core/dom';
 import { enableMic, startRecording } from '../core/mic';
 import { go, type Ctx } from '../core/scene';
-import { persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
+import { type KidLook, persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
 
 const FEEL: Record<string, string> = { happy: 'Happy', sad: 'Sad', cross: 'Cross', worried: 'Worried', excited: 'Excited', tired: 'Tired' };
 const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a cuddle', help: 'Help a grown-up' };
@@ -31,7 +31,9 @@ export async function grownupsScene(ctx: Ctx) {
   const childSetup = (p: Profile) => {
     const preview = new KidPuppet(p.kid, 90);
     preview.el.style.position = 'relative';
-    preview.el.style.flex = '0 0 90px';
+    preview.el.style.flex = `0 0 ${preview.el.style.width}`;
+    const drawn = p.kid.pic === 'drawn';
+    const pics: [KidLook['pic'], string][] = [['a', 'Picture A'], ['b', 'Picture B'], ['drawn', 'Simple drawing']];
     const name = h('input', { type: 'text', value: p.name, maxlength: '14', 'data-test': `name-${p.id}` }) as HTMLInputElement;
     name.addEventListener('input', () => { p.name = name.value.trim() || (p.id === 'p1' ? 'Player 1' : 'Player 2'); persist(); });
     const chimpName = h('input', { type: 'text', value: p.chimp.name, maxlength: '12' }) as HTMLInputElement;
@@ -44,10 +46,11 @@ export async function grownupsScene(ctx: Ctx) {
         'div',
         null,
         h('div', { class: 'row' }, h('label', null, 'Child’s name'), name),
-        h('div', { class: 'row' }, h('label', null, 'Skin'), ...swatches(SKINS, p.kid.skin, (v) => (p.kid.skin = v))),
-        h('div', { class: 'row' }, h('label', null, 'Hair colour'), ...swatches(HAIRS, p.kid.hair, (v) => (p.kid.hair = v))),
-        h('div', { class: 'row' }, h('label', null, 'Hair'), ...HAIR_STYLES.map((s) => btn(s, p.kid.style === s, () => { p.kid.style = s; persist(); }))),
-        h('div', { class: 'row' }, h('label', null, 'Top'), ...swatches(TOPS, p.kid.top, (v) => (p.kid.top = v))),
+        h('div', { class: 'row' }, h('label', null, 'Picture'), ...pics.map(([id, label]) => btn(label, p.kid.pic === id, () => { p.kid.pic = id; persist(); }))),
+        drawn ? h('div', { class: 'row' }, h('label', null, 'Skin'), ...swatches(SKINS, p.kid.skin, (v) => (p.kid.skin = v))) : null,
+        drawn ? h('div', { class: 'row' }, h('label', null, 'Hair colour'), ...swatches(HAIRS, p.kid.hair, (v) => (p.kid.hair = v))) : null,
+        drawn ? h('div', { class: 'row' }, h('label', null, 'Hair'), ...HAIR_STYLES.map((s) => btn(s, p.kid.style === s, () => { p.kid.style = s; persist(); }))) : null,
+        drawn ? h('div', { class: 'row' }, h('label', null, 'Top'), ...swatches(TOPS, p.kid.top, (v) => (p.kid.top = v))) : null,
         h('div', { class: 'row' }, h('label', null, 'Chimp’s name'), chimpName, h('span', { class: 'note' }, 'Children choose this in the game; change it here if they want their own.')),
       ),
     );

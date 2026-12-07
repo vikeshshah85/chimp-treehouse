@@ -1,6 +1,6 @@
 import { emoji, type EmojiName } from '../art/emoji';
 import { Chimp } from '../chars/chimp';
-import { KidPuppet } from '../chars/kid';
+import { kidFace, KidPuppet } from '../chars/kid';
 import { h, rand, svg } from '../core/dom';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
@@ -107,10 +107,7 @@ export function puff(root: HTMLElement, x: number, y: number, text = 'Grr!') {
 
 /** A name tag that tells each child which side is theirs. */
 export function banner(p: Profile, z: Zone) {
-  const kid = new KidPuppet(p.kid, 40);
-  kid.el.style.position = 'relative';
-  kid.el.style.top = '12px';
-  const b = h('div', { class: 'banner' }, h('div', { class: 'dot' }, kid.el), p.name);
+  const b = h('div', { class: 'banner' }, kidFace(p.kid, 44), p.name);
   b.style.background = p.color;
   b.style.left = `${z.cx - 100}px`;
   b.style.minWidth = '200px';
@@ -154,6 +151,16 @@ export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiNam
     h('p', null, text),
   );
   ctx.root.append(card);
+  // the mission is for the real children, so they stand beside it cheering
+  const kids = session.players.map((p, i) => {
+    const k = new KidPuppet(p.kid, 150);
+    stand(k.el, i === 0 ? 95 : 1185, 760);
+    k.el.style.zIndex = '31';
+    k.el.classList.add('pop-in');
+    k.setMood('cheer');
+    ctx.root.append(k.el);
+    return k;
+  });
   sfx.chime();
   const tick = tickButton(640, 650);
   tick.style.zIndex = '31';
@@ -162,6 +169,7 @@ export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiNam
   sfx.pop();
   card.remove();
   tick.remove();
+  kids.forEach((k) => k.el.remove());
 }
 
 /** Make a chimp for a profile, standing at cx. */

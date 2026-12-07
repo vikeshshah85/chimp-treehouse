@@ -5,3 +5,4 @@ art-src
 art-tests
 shots
 *.log
+tools/voices.local.json

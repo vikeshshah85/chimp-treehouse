@@ -2,7 +2,7 @@
 //   ELEVENLABS_API_KEY=... node tools/gen-voice.mjs --list     (show the voices on the account)
 //   ELEVENLABS_API_KEY=... node tools/gen-voice.mjs            (record new or changed lines)
 // The key can also live in a .env file next to package.json (never committed).
-// Which voice plays which character is set in tools/voices.json.
+// Which voice plays which character is set in tools/voices.json (and tools/voices.local.json for private ids).
 import { transform } from 'esbuild';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -29,6 +29,11 @@ if (process.argv.includes('--list')) {
 }
 
 const cfg = JSON.parse(fs.readFileSync('tools/voices.json', 'utf8'));
+// Personal voice ids (such as a cloned voice) live in tools/voices.local.json, which is never committed.
+if (fs.existsSync('tools/voices.local.json')) {
+  const local = JSON.parse(fs.readFileSync('tools/voices.local.json', 'utf8'));
+  Object.assign(cfg, { ...local, voices: { ...cfg.voices, ...local.voices } });
+}
 const { code } = await transform(fs.readFileSync('src/content/lines.ts', 'utf8'), { loader: 'ts', format: 'esm' });
 const { LINES } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 

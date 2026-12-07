@@ -1,7 +1,8 @@
 /** Everything the game remembers. Kept on the tablet only (localStorage + IndexedDB). */
 export type PlayerId = 'p1' | 'p2';
 
-export interface KidLook { skin: string; hair: string; style: string; top: string }
+/** pic: which illustrated portrait to use ('a' or 'b'), or 'drawn' for the simple adjustable figure. */
+export interface KidLook { skin: string; hair: string; style: string; top: string; pic: 'a' | 'b' | 'drawn' }
 export interface ChimpLook { name: string; fur: string; costume: string }
 export interface Spotted { t: number; habit: string; shown: boolean; clip?: string }
 
@@ -36,8 +37,8 @@ function blankProfile(id: PlayerId): Profile {
     name: first ? 'Player 1' : 'Player 2',
     color: first ? '#ffb92e' : '#9b6bf2',
     kid: first
-      ? { skin: '#d9a273', hair: '#3a2a22', style: 'short', top: '#3fb8af' }
-      : { skin: '#d9a273', hair: '#3a2a22', style: 'bunches', top: '#ff7a6b' },
+      ? { skin: '#d9a273', hair: '#3a2a22', style: 'short', top: '#3fb8af', pic: 'a' }
+      : { skin: '#d9a273', hair: '#3a2a22', style: 'bunches', top: '#ff7a6b', pic: 'b' },
     chimp: first ? { name: 'Bongo', fur: '#8b5a3c', costume: 'none' } : { name: 'Pip', fur: '#c98b4b', costume: 'none' },
     met: false,
     plays: {},
@@ -66,7 +67,7 @@ function load(): Save {
       if (s && s.v === 1 && s.profiles?.length === 2) {
         const b = blank();
         s.settings = { ...b.settings, ...s.settings };
-        s.profiles = s.profiles.map((p, i) => ({ ...b.profiles[i], ...p })) as [Profile, Profile];
+        s.profiles = s.profiles.map((p, i) => ({ ...b.profiles[i], ...p, kid: { ...b.profiles[i].kid, ...p.kid }, chimp: { ...b.profiles[i].chimp, ...p.chimp } })) as [Profile, Profile];
         return s;
       }
     }

@@ -24,8 +24,11 @@ page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
 page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
 
 await page.goto(base + (slow ? '' : '?fast'));
+await page.waitForFunction(() => window.__scene === 'start');
 let shot = 0;
+const noShots = args.includes('--noshots');
 const snap = async (label) => {
+  if (noShots) return;
   const n = String(++shot).padStart(3, '0');
   await page.screenshot({ path: `${dir}/${n}-${label}.png` });
 };
@@ -58,6 +61,9 @@ const nextTarget = (prefer) =>
 
 const seenCovered = new Set();
 let lastKind = '';
+let traceN = 0;
+let lastScene = '';
+const wrongTapped = new Set();
 async function act(prefer = []) {
   const t = await nextTarget(prefer);
   if (!t) return false;
@@ -65,13 +71,16 @@ async function act(prefer = []) {
   const kind = `${await scene()}:${String(t.what).split(/[-\s]/)[0]}`;
   if (kind !== lastKind) {
     lastKind = kind;
-    await page.waitForTimeout(650);
+    await page.waitForTimeout(200);
     await snap(kind.replace(/[^a-z:]/gi, '').replace(':', '-'));
   }
   if (t.covered && !seenCovered.has(t.what + t.by)) {
     seenCovered.add(t.what + t.by);
     problems.push(`covered: "${t.what}" is under "${t.by}" in scene ${await scene()}`);
   }
+  if (process.env.TRACE && ++traceN % 60 === 0) console.log('trace', await scene(), t.what, Math.round(t.x), Math.round(t.y), t.covered ? 'covered by ' + t.by : '');
+  lastScene = await scene();
+  if (/card-(hide|play)/.test(String(t.what))) wrongTapped.add(lastScene);
   await page.touchscreen.tap(t.x, t.y);
   return true;
 }
@@ -113,8 +122,11 @@ try {
   // meet your chimp: try a colour, a costume and a name, then tick
   await playUntil(['checkin'], (n) => (n % 3 === 2 ? ['[data-test^="tick-"]'] : ['[data-test^="kid-"].nudge', n % 3 ? '[data-test^="fur-"],[data-test^="cos-"],[data-test^="name-"]' : '[data-test$="-4"],[data-test$="-dj"],[data-test$="-3"]']));
   await playUntil(['hub'], ['[data-test^="feel-"]:not(.dim):not(.chosen)']);
-  const cards = bad ? ['[data-test="card-hide"]:not(.dim)', '[data-test="card-play"]:not(.dim)'] : ['[data-test="card-sorry"]:not(.dim)', '[data-test="card-help"]:not(.dim)'];
-  const common = ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', ...cards, '.card:not(.dim):not(.chosen)'];
+  const fresh = ':not(.dim):not(.chosen)';
+  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`];
+  const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`];
+  // with --bad, pick the chimp's unhelpful idea once in each scene, then the helpful one
+  const common = () => ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen)'];
   for (const place of ['sorry', 'kind', 'no']) {
     await playUntil([place], [`[data-test="place-${place}"]`]);
     await playUntil(['disco'], common, `-${place}`);
