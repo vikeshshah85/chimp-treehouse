@@ -183,6 +183,8 @@ body.portrait #rotate { display: flex; }
 .tappable { cursor: pointer; pointer-events: auto; }
 .tappable:active { filter: brightness(1.1); }
 .nudge { animation: nudge 1.1s ease-in-out infinite; }
+/* the choice being read aloud right now */
+.reading { animation: nudge 1.1s ease-in-out infinite; box-shadow: 0 0 0 9px #ffc94a, 0 9px 0 rgba(0, 0, 0, .16) !important; z-index: 2; }
 .pop-in { animation: popin .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 .fade-out { opacity: 0 !important; transition: opacity .4s; }
 .hidden { display: none !important; }
@@ -232,6 +234,8 @@ body.portrait #rotate { display: flex; }
 
 .block { position: absolute; width: 96px; height: 62px; border-radius: 14px; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .14), 0 4px 0 rgba(0, 0, 0, .12); z-index: 6; }
 .block.loose { z-index: 8; }
+/* loose blocks are easy to hit: an unseen touch area of about 130 px */
+.block.loose::before { content: ''; position: absolute; inset: -34px -17px; }
 
 .float-heart { position: absolute; z-index: 30; pointer-events: none; animation: floatup 1.4s ease-out forwards; }
 .sparkle { position: absolute; z-index: 30; pointer-events: none; animation: sparkle .9s ease-out forwards; }

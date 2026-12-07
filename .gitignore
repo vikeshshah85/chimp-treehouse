@@ -6,3 +6,4 @@ art-tests
 shots
 *.log
 tools/voices.local.json
+.claude/skills/*-workspace

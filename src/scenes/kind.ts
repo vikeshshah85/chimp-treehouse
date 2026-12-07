@@ -205,6 +205,8 @@ export async function kindScene(ctx: Ctx) {
         { id: 'kd.3', pic: 'cuddle', line: 'kd.3' },
       ],
       'k.duo.words',
+      170,
+      false,
     );
     for (let i = 0; i < actors.length; i++) {
       const from = actors[i];

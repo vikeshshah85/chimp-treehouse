@@ -1,6 +1,7 @@
-import type { Chimp } from '../chars/chimp';
+import type { Chimp, Mood } from '../chars/chimp';
+import { LINES } from '../content/lines';
 import { emoji } from '../art/emoji';
-import { hug } from '../core/input';
+import { type Hug, hugStart } from '../core/input';
 import { onShout } from '../core/mic';
 import type { Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
@@ -58,42 +59,49 @@ export async function stopStep(ctx: Ctx, actors: Actor[], line = 'r.stop') {
 }
 
 /**
- * HUG. Hold the chimp until the ring fills; the red glow fades as it calms.
+ * One chimp's hug: ring, heart and a red glow that fades as it calms.
+ * Returns a handle, so a hug that is only an invitation can be withdrawn.
  */
-export async function hugStep(ctx: Ctx, actors: Actor[], line = 'r.hug', after: 'calm' | 'happy' = 'calm') {
-  const humans = actors.filter((a) => a.human);
-  const rings = humans.map((a) => {
-    const size = a.chimp.size * 1.25;
-    const ring = hugRing(size);
-    const c = centreOf(a.chimp.el);
-    ring.el.style.left = `${c.x - size / 2}px`;
-    ring.el.style.top = `${c.y - size / 2}px`;
-    ctx.root.append(ring.el);
-    const heart = emoji('heart', 64, 'hug-heart');
-    heart.style.left = `${c.x - 32}px`;
-    heart.style.top = `${c.y - size / 2 - 40}px`;
-    ctx.root.append(heart);
-    return { ring, heart };
+export function hugOne(ctx: Ctx, a: Actor, after: Mood): Hug {
+  const size = a.chimp.size * 1.25;
+  const ring = hugRing(size);
+  const c = centreOf(a.chimp.el);
+  ring.el.style.left = `${c.x - size / 2}px`;
+  ring.el.style.top = `${c.y - size / 2}px`;
+  const heart = emoji('heart', 64, 'hug-heart');
+  heart.style.left = `${c.x - 32}px`;
+  heart.style.top = `${c.y - size / 2 - 40}px`;
+  ctx.root.append(ring.el, heart);
+  const startAura = parseFloat(a.chimp.el.style.getPropertyValue('--aura') || '0');
+  const h = hugStart(ctx, a.chimp.el, (p) => {
+    ring.set(p);
+    a.chimp.setAura(startAura * (1 - p));
   });
-  const startAura = humans.map((a) => parseFloat(a.chimp.el.style.getPropertyValue('--aura') || '0'));
-  const all = Promise.all(
-    humans.map(async (a, i) => {
-      await hug(ctx, a.chimp.el, (p) => {
-        rings[i].ring.set(p);
-        a.chimp.setAura(startAura[i] * (1 - p));
-      });
-      rings[i].ring.el.remove();
-      rings[i].heart.remove();
+  const done = h.done.then((hugged) => {
+    ring.el.remove();
+    heart.remove();
+    a.chimp.el.classList.remove('nudge');
+    if (hugged) {
       a.chimp.el.classList.add('settled');
-      a.chimp.el.classList.remove('nudge');
       a.chimp.el.classList.remove('frozen');
       a.chimp.setMood(after);
       sfx.heart();
-      const c = centreOf(a.chimp.el);
-      hearts(ctx.root, c.x, c.y - 80, 4);
-    }),
-  );
-  await ctx.prompt(line, humans.map((a) => a.chimp.el), all);
+      const at = centreOf(a.chimp.el);
+      hearts(ctx.root, at.x, at.y - 80, 4);
+    }
+    return hugged;
+  });
+  done.catch(() => {});
+  return { done, cancel: h.cancel };
+}
+
+/**
+ * HUG. Hold the chimp until the ring fills; the red glow fades as it calms.
+ */
+export async function hugStep(ctx: Ctx, actors: Actor[], line = 'r.hug', after: Mood = 'calm') {
+  const humans = actors.filter((a) => a.human);
+  const hugs = humans.map((a) => hugOne(ctx, a, after));
+  await ctx.prompt(line, humans.map((a) => a.chimp.el), Promise.all(hugs.map((h) => h.done)));
   actors.forEach((a) => a.chimp.el.classList.remove('frozen', 'settled'));
   await ctx.wait(400);
 }
@@ -103,38 +111,46 @@ export interface Choice extends CardSpec {
   bad?: () => Promise<void>;
 }
 
+const talkerFor = (line: string, actor: Actor) => (LINES[line]?.[0] === 'chimp' ? actor.chimp : undefined);
+
 /**
- * CHOOSE. Picture cards; an unhelpful pick plays out gently and the child tries again.
+ * CHOOSE. Picture cards. Each choice is read aloud, with its card wiggling, before the child picks.
+ * An unhelpful pick plays out gently and the child tries again with the cards in new places.
  * Returns the id of the helpful choice that was picked.
  */
 export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line = 'r.choose', top = 170): Promise<string> {
+  // the helpful card must not always sit in the same place
+  let order = choices.some((c) => c.bad) && Math.random() < 0.5 ? [...choices].reverse() : [...choices];
   let first = true;
   for (;;) {
-    const order = first ? choices : [...choices].reverse();
-    const { row, map } = cardRow(order, choices.length > 2);
+    const { row, map } = cardRow(order, order.length > 2);
     placeRow(row, actor.ux, top);
     ctx.root.append(row);
     const cards = [...map.values()];
-    const picked = await ctx.prompt(
+    const picked = await ctx.promptEach(
       first ? line : 'r.again',
-      cards,
+      order.map((c) => ({ line: c.line, targets: [map.get(c.id)!] })),
       Promise.race(order.map((c) => ctx.tap(map.get(c.id)!).then(() => c))),
     );
     sfx.pop();
-    cards.forEach((c) => c.classList.add('dim'));
+    cards.forEach((c) => c.classList.add('dim', 'settled'));
     map.get(picked.id)!.classList.remove('dim');
     map.get(picked.id)!.classList.add('chosen');
-    await ctx.say(picked.line);
+    await ctx.say(picked.line, talkerFor(picked.line, actor));
     await ctx.wait(300);
     row.remove();
     if (!picked.bad) return picked.id;
     await picked.bad();
     first = false;
+    order = order.length === 2 ? [order[1], order[0]] : [...order.slice(1), order[0]];
   }
 }
 
-/** Everyone picks one card; every card is a good answer. Returns each player's pick. */
-export async function pickStep(ctx: Ctx, actors: Actor[], specs: CardSpec[], line: string, top = 170): Promise<string[]> {
+/**
+ * Everyone picks one card; every card is a good answer. Each choice is read aloud first.
+ * Returns each player's pick. With `confirm`, each pick is said back once everyone has chosen.
+ */
+export async function pickStep(ctx: Ctx, actors: Actor[], specs: CardSpec[], line: string, top = 170, confirm = true): Promise<string[]> {
   const humans = actors.filter((a) => a.human);
   const rows = humans.map((a) => {
     const r = cardRow(specs, true);
@@ -149,15 +165,27 @@ export async function pickStep(ctx: Ctx, actors: Actor[], specs: CardSpec[], lin
       const { map } = rows[i];
       const spec = await Promise.race(specs.map((s) => ctx.tap(map.get(s.id)!).then(() => s)));
       sfx.pop();
-      map.forEach((c) => { c.classList.add('dim', 'settled'); c.classList.remove('nudge'); });
+      map.forEach((c) => {
+        c.classList.add('dim', 'settled');
+        c.classList.remove('nudge', 'reading');
+      });
       map.get(spec.id)!.classList.remove('dim');
       map.get(spec.id)!.classList.add('chosen');
       picks[i] = spec.id;
-      ctx.tell(spec.line);
     }),
   );
-  await ctx.prompt(line, rows.flatMap((r) => [...r.map.values()]), all);
-  await ctx.wait(FAST ? 10 : 1300);
+  await ctx.promptEach(
+    line,
+    specs.map((s) => ({ line: s.line, targets: rows.map((r) => r.map.get(s.id)!) })),
+    all,
+  );
+  if (confirm) {
+    // say each pick back, so every child hears what was chosen (only one voice at a time)
+    for (const id of [...new Set(picks)]) {
+      await ctx.say(specs.find((s) => s.id === id)!.line);
+      await ctx.wait(200);
+    }
+  } else await ctx.wait(400);
   rows.forEach((r) => r.row.remove());
   return picks;
 }

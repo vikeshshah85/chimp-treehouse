@@ -91,6 +91,53 @@ export class Ctx {
   }
 
   /**
+   * Ask the child to choose: speak the question, then name each choice aloud while it
+   * wiggles on its own, then wiggle them all and wait. Repeats after a quiet spell.
+   * A child who cannot read hears every option before picking, and can still tap at any time.
+   */
+  async promptEach<T>(first: string, items: Spoken[], action: Promise<T>, by?: Talker): Promise<T> {
+    this.check();
+    let finished = false;
+    const all = items.flatMap((i) => i.targets);
+    const live = (t: Element) => t.isConnected && !t.classList.contains('settled');
+    const clear = () => all.forEach((t) => t.classList.remove('nudge', 'reading'));
+    const stop = () => {
+      finished = true;
+      clear();
+    };
+    action.then(stop, stop);
+    const nag = async () => {
+      try {
+        while (!finished && this.alive) {
+          clear();
+          await this.say(first, by);
+          for (const item of items) {
+            if (finished || !this.alive) return;
+            clear();
+            item.targets.filter(live).forEach((t) => t.classList.add('reading'));
+            await this.say(item.line);
+            if (finished || !this.alive) return;
+            await this.wait(220);
+          }
+          if (finished || !this.alive) return;
+          clear();
+          all.filter(live).forEach((t) => t.classList.add('nudge'));
+          await this.wait(FAST ? 400 : 8000, true);
+        }
+      } catch {
+        /* scene ended */
+      }
+    };
+    void nag();
+    try {
+      return await action;
+    } finally {
+      hush();
+      clear();
+    }
+  }
+
+  /**
    * Ask the child to do something: speak the prompt, make the target wiggle,
    * and repeat the prompt if nothing happens for a while.
    */
@@ -123,6 +170,8 @@ export class Ctx {
     }
   }
 }
+
+export interface Spoken { line: string; targets: Element[] }
 
 export type SceneFn = (ctx: Ctx, params?: any) => Promise<void> | void;
 const scenes: Record<string, SceneFn> = {};

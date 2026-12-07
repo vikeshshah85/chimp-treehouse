@@ -1,17 +1,21 @@
 import { clamp } from './dom';
-import type { Ctx } from './scene';
+import { Cancel, type Ctx } from './scene';
 import { sfx } from './sfx';
 import { toStage } from './stage';
 import { FAST } from './voice';
+
+/** A hug in progress. `done` is true if the child finished it, false if it was withdrawn. */
+export interface Hug { done: Promise<boolean>; cancel: () => void }
 
 /**
  * A hug: press and hold until the ring fills. Built for small hands:
  * progress is kept if they let go, and every new touch adds a little,
  * so a child who taps instead of holding still gets there.
  */
-export function hug(ctx: Ctx, el: Element, onProgress: (p: number) => void, need = 1700): Promise<void> {
+export function hugStart(ctx: Ctx, el: Element, onProgress: (p: number) => void, need = 1700): Hug {
   ctx.check();
-  return new Promise<void>((res, rej) => {
+  let cancel = () => {};
+  const done = new Promise<boolean>((res, rej) => {
     let p = 0;
     const fingers = new Set<number>();
     let last = performance.now();
@@ -20,7 +24,7 @@ export function hug(ctx: Ctx, el: Element, onProgress: (p: number) => void, need
     const finish = () => {
       onProgress(1);
       cleanup();
-      res();
+      res(true);
     };
     const down = (e: Event) => {
       e.preventDefault();
@@ -47,7 +51,7 @@ export function hug(ctx: Ctx, el: Element, onProgress: (p: number) => void, need
     };
     const off = ctx.onEnd(() => {
       cleanup();
-      rej(new Error('cancel'));
+      rej(new Cancel());
     });
     const cleanup = () => {
       cancelAnimationFrame(raf);
@@ -56,14 +60,16 @@ export function hug(ctx: Ctx, el: Element, onProgress: (p: number) => void, need
       window.removeEventListener('pointercancel', up);
       off();
     };
+    cancel = () => {
+      cleanup();
+      res(false);
+    };
     el.addEventListener('pointerdown', down);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     raf = requestAnimationFrame(loop);
-  }).catch((e) => {
-    ctx.check();
-    throw e;
   });
+  return { done, cancel: () => cancel() };
 }
 
 export interface DragOpts {

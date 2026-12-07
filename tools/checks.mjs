@@ -93,7 +93,7 @@ const tap = async (t, sel) => { const c = await t.centre(sel); await t.page.touc
   await t.close();
 }
 
-// ---- C. a real press-and-hold hug at normal speed, and a drag of the sorry heart ----
+// ---- C. a real press-and-hold hug at normal speed, and sending the sorry heart ----
 {
   const t = await open(false, { scene: 'kind', duo: false });
   const { page } = t;
@@ -132,19 +132,15 @@ const tap = async (t, sel) => { const c = await t.centre(sel); await t.page.touc
   const to = await t.centre('[data-test="chimp-p2"]');
   const dir = to.x > from.x ? 1 : -1;
   const far = (await t.centre('[data-test="chimp-p1"]')).x === to.x ? to : (dir > 0 ? await t.centre('[data-test="chimp-p2"]') : await t.centre('[data-test="chimp-p1"]'));
-  // a short drag should spring back, a long drag should deliver
+  // Any touch sends the heart the moment the finger lands (no drag, no spring-back), and the game
+  // then carries on by itself: the finger is still down, and the hurt child never taps.
   await t.touch('touchStart', [from]);
-  await t.touch('touchMove', [{ x: from.x + dir * 60, y: from.y }]);
+  let carriedOn = true;
+  await page.waitForFunction(() => !document.querySelector('[data-test="heart"]'), null, { timeout: 15000 }).catch(() => (carriedOn = false));
   await t.touch('touchEnd', []);
-  await page.waitForTimeout(500);
-  const back = await t.centre('[data-test="heart"]');
-  ok('a short drag springs the heart back', Math.abs(back.x - from.x) < 12, `(moved ${Math.round(back.x - from.x)} px)`);
-  await t.touch('touchStart', [back]);
-  for (let k = 1; k <= 8; k++) await t.touch('touchMove', [{ x: back.x + (far.x - back.x) * (k / 8) * 0.8, y: back.y + 20 }]);
-  await t.touch('touchEnd', []);
-  await page.waitForTimeout(400);
-  const now = await t.centre('[data-test="heart"]');
-  ok('a long drag delivers the heart', Math.abs(now.x - far.x) < 200, `(heart ${Math.round(now.x)}, friend ${Math.round(far.x)})`);
+  ok('the heart sends on touch-down', carriedOn);
+  ok('the game carries on without the hurt child tapping', carriedOn);
+  void far;
   await t.close();
 }
 await browser.close();

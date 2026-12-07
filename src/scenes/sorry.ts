@@ -1,11 +1,11 @@
 import { backdrop, emoji } from '../art/emoji';
 import { h, rand } from '../core/dom';
-import { draggable, glide } from '../core/input';
+import { glide, type Hug } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, other, session } from '../core/store';
 import { banners, centreOf, hearts, homeButton, makeChimp, missionCard } from '../ui/parts';
-import { type Actor, chooseStep, hugStep, stopStep } from '../ui/routine';
+import { type Actor, chooseStep, hugOne, hugStep, stopStep } from '../ui/routine';
 
 const COLOURS = ['#ff6b5e', '#ffb92e', '#58c96b', '#3fb8af', '#9b6bf2', '#ff8cc0'];
 const LOOSE: [number, number][] = [[378, 690], [484, 690], [430, 628], [706, 690], [812, 690], [760, 628]];
@@ -74,17 +74,19 @@ export async function sorryScene(ctx: Ctx) {
   };
   const scatter = () => {
     placedCount = 0;
-    blocks.forEach((b) => {
+    // three blocks land on each child's side, so both have some to put back
+    const spots = [...LOOSE].sort(() => Math.random() - 0.5);
+    blocks.forEach((b, i) => {
       b.placed = false;
       b.el.classList.add('loose');
       b.el.classList.remove('settled');
       b.el.style.zIndex = '';
-      b.el.style.transform = `rotate(${rand(-50, 50)}deg)`;
-      void glide(b.el, rand(390, 800), rand(660, 705), 450, 'cubic-bezier(.2,.9,.4,1)');
+      b.el.style.transform = `rotate(${rand(-28, 28)}deg)`;
+      void glide(b.el, spots[i][0] + rand(-10, 10), spots[i][1] + rand(-6, 6), 450, 'cubic-bezier(.2,.9,.4,1)');
     });
   };
 
-  const sendHeart = (from: Actor, to: Actor) =>
+  const sendHeart = (from: Actor, to: Actor, targets: HTMLElement[]) =>
     new Promise<HTMLElement>((res) => {
       const a = centreOf(from.chimp.el);
       const b = centreOf(to.chimp.el);
@@ -100,24 +102,18 @@ export async function sorryScene(ctx: Ctx) {
       trail.style.width = `${Math.abs(b.x - sx) - 140}px`;
       trail.style.top = `${sy - 6}px`;
       ctx.root.append(trail, heart);
-      let sent = false;
-      const fly = async () => {
-        if (sent) return;
-        sent = true;
-        off();
-        trail.remove();
-        sfx.whoosh();
-        await glide(heart, b.x - dir * 120 - 60, sy - 60, 500);
-        res(heart);
-      };
-      const off = draggable(ctx, heart, {
-        onEnd: (x, _y, moved) => {
-          const gone = Math.abs(x - sx) / Math.abs(b.x - sx);
-          if (!moved || gone > 0.5) void fly(); // a tap, or dragged most of the way: send it
-          else void glide(heart, sx - 60, sy - 60, 300);
-        },
-      });
-      heart.classList.add('nudge');
+      // Sending is the only thing to do with the heart, so any touch sends it.
+      void ctx
+        .tap(heart)
+        .then(async () => {
+          heart.classList.remove('nudge');
+          trail.remove();
+          sfx.pop();
+          await glide(heart, b.x - dir * 120 - 60, sy - 60, 600, 'ease-in-out');
+          res(heart);
+        })
+        .catch(() => {});
+      targets.push(heart);
     });
 
   const round = async (A: Actor, B: Actor) => {
@@ -134,50 +130,72 @@ export async function sorryScene(ctx: Ctx) {
     sfx.sad();
     await ctx.say('s.crash');
     await ctx.say('s.friendsad', B.chimp);
+    // The child whose chimp is sad can hug it straight away, while the other child does Stop.
+    // It is an invitation: nothing waits for it, and nobody is nagged.
+    let comfort: Hug | null = null;
+    if (B.human) {
+      comfort = hugOne(ctx, B, 'sorry'); // a calmer face afterwards: soothed, still a little sad
+      B.chimp.el.classList.add('nudge');
+      await ctx.say('s.comfort');
+    }
     A.chimp.setMood('angry');
     await ctx.say('s.notme', A.chimp);
     await ctx.say('s.fast');
 
     await stopStep(ctx, [A]);
-    // the child whose chimp is sad gives it a cuddle at the same time
-    await hugStep(ctx, B.human ? [A, B] : [A]);
-    B.chimp.setMood('sad');
+    await hugStep(ctx, [A]);
 
     await chooseStep(ctx, A, [
       {
         id: 'hide', pic: 'hide', line: 's.c.hide',
         bad: async () => {
+          // deliberately dull: the chimp's idea must be less fun to watch than saying sorry
           A.chimp.setMood('scared');
-          sfx.whoosh();
-          await glide(A.chimp.el, A === L ? -150 : 1200, home.top, 500);
+          A.chimp.el.style.transition = 'transform .7s';
+          A.chimp.el.style.transform = 'scale(.84)';
           await ctx.say('s.hide.result');
-          await glide(A.chimp.el, home.left, home.top, 500);
+          await ctx.say('s.hide.result2');
+          A.chimp.el.style.transform = '';
+          await ctx.wait(500);
+          A.chimp.el.style.transition = '';
           A.chimp.setMood('oops');
         },
       },
       { id: 'sorry', pic: 'heart', line: 's.c.sorry' },
     ]);
 
+    // the child hears the words first, then has time to say them
     A.chimp.setMood('sorry');
-    await ctx.say('s.say');
-    await ctx.wait(1300); // time for the child to say it out loud
     await ctx.say('s.sorry', A.chimp);
+    await ctx.say('s.say');
+    await ctx.wait(3000);
 
-    const heart = await ctx.prompt('s.send', [], sendHeart(A, B));
-    if (B.human) await ctx.prompt('s.accept.ask', [heart], ctx.tap(heart));
-    else await ctx.wait(500);
-    heart.remove();
-    sfx.heart();
+    const sendTargets: HTMLElement[] = [];
+    const heart = await ctx.prompt('s.send', sendTargets, sendHeart(A, B, sendTargets));
+    comfort?.cancel();
+    B.chimp.el.classList.remove('nudge', 'settled');
     const bc = centreOf(B.chimp.el);
-    hearts(ctx.root, bc.x, bc.y - 90, 7);
-    B.chimp.setMood('happy');
+    if (B.human) {
+      // The hurt child is never made to forgive: one line, a few seconds, then on we go.
+      ctx.tell('s.accept.ask');
+      const tapped = await Promise.race([ctx.tap(heart).then(() => true), ctx.wait(6000).then(() => false)]);
+      if (tapped) {
+        sfx.heart();
+        hearts(ctx.root, bc.x, bc.y - 90, 3);
+      }
+    } else await ctx.wait(600);
+    heart.remove();
+    B.chimp.setMood('sorry');
     await ctx.say('s.accept', B.chimp);
+    await ctx.say('s.again', B.chimp);
     A.chimp.setMood('happy');
 
+    // feeling happy again comes after putting it right, not before
     await build('s.right');
+    sfx.yay();
+    hearts(ctx.root, bc.x, bc.y - 90, 7);
     A.chimp.setMood('joy');
     B.chimp.setMood('joy');
-    sfx.yay();
     await ctx.say('s.better', A.chimp);
     A.chimp.setMood('happy');
     B.chimp.setMood('happy');

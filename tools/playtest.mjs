@@ -56,7 +56,7 @@ const nextTarget = (prefer) =>
     const y = r.top + r.height / 2;
     const top = document.elementFromPoint(x, y);
     const covered = !(top && (top === el || el.contains(top) || top.contains(el)));
-    return { x, y, covered, what: el.dataset.test || el.className, by: covered && top ? top.dataset?.test || top.className || top.tagName : '' };
+    return { x, y, w: el.offsetWidth || Math.round(r.width), h: el.offsetHeight || Math.round(r.height), covered, what: el.dataset.test || el.className, by: covered && top ? top.dataset?.test || top.className || top.tagName : '' };
   }, prefer);
 
 const seenCovered = new Set();
@@ -64,6 +64,7 @@ let lastKind = '';
 let traceN = 0;
 let lastScene = '';
 const wrongTapped = new Set();
+const sizes = new Map(); // smallest size seen for each kind of thing a child taps
 async function act(prefer = []) {
   const t = await nextTarget(prefer);
   if (!t) return false;
@@ -80,6 +81,11 @@ async function act(prefer = []) {
   }
   if (process.env.TRACE && ++traceN % 60 === 0) console.log('trace', await scene(), t.what, Math.round(t.x), Math.round(t.y), t.covered ? 'covered by ' + t.by : '');
   lastScene = await scene();
+  {
+    const key = `${lastScene}:${String(t.what).replace(/-(p1|p2)\b/, '').replace(/-\d+$/, '').split(' ')[0]}`;
+    const prev = sizes.get(key);
+    if (!prev || t.w * t.h < prev.w * prev.h) sizes.set(key, { w: t.w, h: t.h });
+  }
   if (/card-(hide|play)/.test(String(t.what))) wrongTapped.add(lastScene);
   await page.touchscreen.tap(t.x, t.y);
   return true;
@@ -145,6 +151,10 @@ try {
 } catch (e) {
   console.log('FAILED:', e.message);
   process.exitCode = 1;
+}
+if (args.includes('--sizes')) {
+  console.log('tap targets (stage px, smallest seen):');
+  for (const [k, v] of [...sizes].sort()) console.log(`  ${Math.min(v.w, v.h) < 120 ? 'SMALL' : 'ok   '} ${k} ${v.w}x${v.h}`);
 }
 console.log(problems.length ? `problems (${problems.length}):\n  ${[...new Set(problems)].join('\n  ')}` : 'no problems logged');
 await browser.close();
