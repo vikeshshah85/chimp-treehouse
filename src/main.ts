@@ -1,9 +1,10 @@
 import '@fontsource/andika/latin-400.css';
 import '@fontsource/andika/latin-700.css';
 import './style.css';
-import { go, register } from './core/scene';
+import { go, register, sceneName } from './core/scene';
 import { mountStage } from './core/stage';
 import { persist, save, session } from './core/store';
+import { watchForUpdates } from './core/update';
 import { loadVoiceIndex } from './core/voice';
 import { discoScene } from './scenes/disco';
 import { galleryScene, iconScene } from './scenes/gallery';
@@ -30,6 +31,7 @@ register('gallery', galleryScene);
 register('icon', iconScene);
 
 mountStage(document.getElementById('app')!);
+watchForUpdates(() => sceneName() === 'start');
 // Hooks used by the automated play-through.
 (window as any).__game = { save, session, go, persist };
 

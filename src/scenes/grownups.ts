@@ -3,6 +3,7 @@ import { h } from '../core/dom';
 import { enableMic, startRecording } from '../core/mic';
 import { go, type Ctx } from '../core/scene';
 import { type KidLook, persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
+import { BUILD } from '../core/update';
 
 const FEEL: Record<string, string> = { happy: 'Happy', sad: 'Sad', cross: 'Cross', worried: 'Worried', excited: 'Excited', tired: 'Tired' };
 const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a hug', hug: 'Have a hug', help: 'Help a grown-up' };
@@ -149,6 +150,7 @@ export async function grownupsScene(ctx: Ctx) {
       ...save.profiles.map((p) => h('p', null, h('b', null, `${p.name}: `), p.plans.slice(-5).reverse().map((pl) => `${PLAN[pl.plan] ?? pl.plan} (${day(pl.t)})`).join(', ') || 'Nothing yet.')),
 
       h('h2', null, '7. About'),
+      h('p', null, `Version: ${BUILD}. The game updates itself when the tablet is online and on the start screen.`),
       h('p', { class: 'note' }, 'Chimp Treehouse is a private family game inspired by the ideas in “My Hidden Chimp” by Prof Steve Peters. It is not made or endorsed by the author or publisher. Picture icons: Twemoji (CC-BY 4.0).'),
       h('div', { class: 'row' }, btn(confirmReset ? 'Tap again to erase everything' : 'Start again from scratch', false, () => {
         if (!confirmReset) { confirmReset = true; return; }

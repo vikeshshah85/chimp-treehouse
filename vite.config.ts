@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// shown in the grown-ups' corner and on the start screen, so it is easy to tell which version a tablet has
+const BUILD = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   build: { target: 'es2020', chunkSizeWarningLimit: 1200 },
   plugins: [
     VitePWA({

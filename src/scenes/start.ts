@@ -5,11 +5,13 @@ import { go, type Ctx } from '../core/scene';
 import { sfx, unlockAudio } from '../core/sfx';
 import { goFullscreen } from '../core/stage';
 import { isLocked, save, session, startSession } from '../core/store';
+import { BUILD, updateAtStart } from '../core/update';
 import { grownButton } from '../ui/grown';
 import { makeChimp, stand } from '../ui/parts';
 
 /** Title screen. If today's play has finished, the chimps are asleep until tomorrow. */
 export async function startScene(ctx: Ctx) {
+  updateAtStart();
   const locked = isLocked();
   session.active = false;
   ctx.root.append(backdrop(locked ? 'night' : 'hub'));
@@ -25,6 +27,7 @@ export async function startScene(ctx: Ctx) {
     });
   }
   grownButton(ctx);
+  ctx.root.append(h('div', { class: 'build' }, BUILD));
 
   if (locked) {
     c1.setMood('sleepy');
