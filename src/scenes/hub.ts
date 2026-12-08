@@ -3,7 +3,7 @@ import type { Mood } from '../chars/chimp';
 import { h } from '../core/dom';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
-import { getBlob, persist, save, session, sessionProgress, timeLeft } from '../core/store';
+import { getBlob, notPlayedThisWeek, persist, save, session, sessionProgress, timeLeft } from '../core/store';
 import { FAST, playBlob } from '../core/voice';
 import { grownButton } from '../ui/grown';
 import { banners, makeChimp, sparkles, zoneOf } from '../ui/parts';
@@ -76,7 +76,7 @@ export async function checkinScene(ctx: Ctx) {
       chimps[i].setMood('joy');
       sparkles(ctx.root, cols[i] + 130, 560, 7);
       sfx.sparkle();
-      const known = ['sorry', 'kind', 'no', 'share'].includes(s.habit) ? s.habit : 'other';
+      const known = ['sorry', 'kind', 'no', 'share', 'try', 'job'].includes(s.habit) ? s.habit : 'other';
       await ctx.say(`spot.${known}`);
       if (s.clip) {
         const blob = await getBlob(s.clip);
@@ -91,15 +91,20 @@ export async function checkinScene(ctx: Ctx) {
   go('hub');
 }
 
-const PLACES: { id: string; scene: string; pic: EmojiName; label: string; x: number; y: number }[] = [
-  { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry', x: 24, y: 470 },
-  { id: 'kind', scene: 'kind', pic: 'heart', label: 'Kind', x: 212, y: 500 },
-  { id: 'no', scene: 'no', pic: 'biscuit', label: 'No', x: 892, y: 500 },
-  { id: 'share', scene: 'share', pic: 'train', label: 'Share', x: 1080, y: 470 },
+/** The six places. Each keeps its own spot, so a child who cannot read finds it by where it is. */
+const PLACES: { id: string; scene: string; pic: EmojiName; label: string }[] = [
+  { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry' },
+  { id: 'kind', scene: 'kind', pic: 'heart', label: 'Kind' },
+  { id: 'no', scene: 'no', pic: 'biscuit', label: 'No' },
+  { id: 'share', scene: 'share', pic: 'train', label: 'Share' },
+  { id: 'try', scene: 'try', pic: 'frogface', label: 'Try' },
+  { id: 'job', scene: 'job', pic: 'teddy', label: 'Jobs' },
 ];
 
-/** Where the four places go on the chooser's half when two children play (left half; the right half mirrors it). */
-const GRID: [number, number][] = [[40, 180], [250, 180], [40, 410], [250, 410]];
+/** One player: a single row across the screen, above the chimp. */
+const ROW = (k: number): [number, number] => [32 + 208 * k, 366];
+/** Two players: three by two on the chooser's half (the left half here; the right half mirrors it). */
+const GRID = (k: number, right: boolean): [number, number] => [[24, 220, 416][k % 3] + (right ? 664 : 0), k < 3 ? 128 : 344];
 
 let welcomed = 0;
 
@@ -133,15 +138,22 @@ export async function hubScene(ctx: Ctx) {
     ctx.root.append(f);
   }
 
-  // Two players take turns to choose the place. All four places sit on the chooser's half of the
+  // Two players take turns to choose the place. All the places sit on the chooser's half of the
   // screen, and the chooser's chimp wears the turn hat. (The screen cannot tell whose finger it is,
   // so this is still a rule the children keep; the layout makes it easy to keep.)
   const turn = players.length === 2 ? (save.chooser ?? 0) % 2 : -1;
   const places = PLACES.map((pl, k) => {
-    const b = h('button', { class: 'place tappable pop-in', 'data-test': `place-${pl.id}` }, h('div', { class: 'pic' }, emoji(pl.pic, 96)), h('div', { class: 'label' }, pl.label));
-    const at = turn < 0 ? pl : { x: GRID[k][0] + (turn === 1 ? 814 : 0), y: GRID[k][1] };
-    b.style.left = `${at.x}px`;
-    b.style.top = `${at.y}px`;
+    const b = h('button', { class: 'place tappable pop-in', 'data-test': `place-${pl.id}` }, h('div', { class: 'pic' }, emoji(pl.pic, turn < 0 ? 96 : 88)), h('div', { class: 'label' }, pl.label));
+    const [x, y] = turn < 0 ? ROW(k) : GRID(k, turn === 1);
+    b.style.left = `${x}px`;
+    b.style.top = `${y}px`;
+    if (turn >= 0) b.classList.add('half');
+    // A small, slow sparkle on a place that nobody playing today has played this week. It is only
+    // a nudge: nothing is hidden, counted or said, and it goes once the place has been played.
+    if (notPlayedThisWeek(players, pl.id)) {
+      b.dataset.fresh = '1';
+      b.append(emoji('sparkles', 58, 'fresh'));
+    }
     ctx.root.append(b);
     return b;
   });

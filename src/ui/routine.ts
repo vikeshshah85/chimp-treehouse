@@ -1,7 +1,7 @@
 import type { Chimp, Mood } from '../chars/chimp';
 import { LINES } from '../content/lines';
 import { emoji } from '../art/emoji';
-import { type Hug, hugStart } from '../core/input';
+import { glide, type Hug, hugStart } from '../core/input';
 import { onShout } from '../core/mic';
 import type { Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
@@ -260,4 +260,49 @@ export async function grumbleStep(ctx: Ctx, actors: Actor[], line: string) {
   await ctx.prompt(line, humans.map((a) => a.chimp.el), enough);
   done = true;
   ctx.check();
+}
+
+/**
+ * Cheering: the job of whoever is waiting. While a child's chimp is on the list, every tap on it
+ * makes it jump and call out, so the child who is not choosing or driving is never left idle.
+ * When the cheering is for somebody, each cheer also sends a small heart across to them, so the
+ * child can see that it reaches their friend. A chimp with no child behind it can be made to
+ * cheer by itself.
+ */
+export function cheerers(ctx: Ctx, actors: Actor[], words: string[]) {
+  const live = new Map<Actor, Actor | undefined>();
+  const counts = new Map<Actor, number>();
+  const cheer = (a: Actor) => {
+    const n = counts.get(a) ?? 0;
+    counts.set(a, n + 1);
+    a.chimp.act('jump', 600);
+    sfx.cheer();
+    const c = centreOf(a.chimp.el);
+    const e = puff(ctx.root, c.x, a.chimp.el.offsetTop - 60, words[n % words.length], '#2a62d9');
+    // the words stay on the screen, whichever side the chimp is on
+    e.style.left = `${Math.max(8, Math.min(1272 - e.offsetWidth, c.x - e.offsetWidth / 2))}px`;
+    const to = live.get(a);
+    if (to) {
+      const heart = emoji('heart', 48, 'abs cheer-heart');
+      Object.assign(heart.style, { left: `${c.x - 24}px`, top: `${a.chimp.el.offsetTop + 20}px` });
+      ctx.root.append(heart);
+      const at = centreOf(to.chimp.el);
+      void glide(heart, at.x - 24, to.chimp.el.offsetTop + 10, 850, 'ease-in-out').then(() => {
+        heart.classList.add('fade-out');
+        setTimeout(() => heart.remove(), 420);
+      });
+    }
+  };
+  actors.filter((a) => a.human).forEach((a) => ctx.on(a.chimp.el, () => live.has(a) && cheer(a)));
+  return {
+    cheer,
+    has: (a: Actor) => live.has(a),
+    /** `forWhom`: the chimp being cheered on, if the cheers are for one chimp. */
+    start(list: Actor[], forWhom?: Actor) {
+      list.forEach((a) => live.set(a, forWhom));
+    },
+    stop() {
+      live.clear();
+    },
+  };
 }

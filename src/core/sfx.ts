@@ -101,6 +101,15 @@ export const sfx = {
     tone({ f: N(7 + s), d: 0.12, type: 'triangle', v: 0.18 });
     tone({ f: N(12 + s), d: 0.2, type: 'triangle', v: 0.18, at: 0.1 });
   },
+  // a soft landing on a leaf, and a small splash; both vary a little
+  plop: () => tone({ f: 300 + Math.random() * 60, to: 150, d: 0.13, type: 'sine', v: 0.3 }),
+  splash: () => {
+    noise(0.32, 0.2, 1500 + Math.random() * 400, 0, 'bandpass');
+    tone({ f: 260, to: 110, d: 0.22, type: 'sine', v: 0.22 });
+  },
+  giggle: () => [12, 16, 12, 16, 19].forEach((s, i) => tone({ f: N(s), d: 0.09, type: 'triangle', v: 0.16, at: i * 0.09 })),
+  // a toy going into the box: the same soft knock at a different pitch each time
+  tidy: (n = 0) => { tone({ f: N([0, 4, 7, 12, 5, 9, 2, 14][n % 8] - 5), d: 0.12, type: 'triangle', v: 0.26 }); noise(0.05, 0.1, 800); },
   sparkle: () => [19, 24, 28, 31].forEach((s, i) => tone({ f: N(s), d: 0.25, v: 0.1, at: i * 0.06 })),
 };
 

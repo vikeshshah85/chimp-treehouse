@@ -26,6 +26,8 @@ async function open(fast, setup) {
     g.save.profiles.forEach((p) => (p.met = true));
     if (setup.locked) g.save.lockedUntil = Date.now() + 3600_000;
     if (setup.chooser != null) g.save.chooser = setup.chooser;
+    // when each habit was last played, as a number of days ago for each child
+    if (setup.last) g.save.profiles.forEach((p, i) => (p.last = Object.fromEntries(Object.entries(setup.last[i] ?? {}).map(([k, days]) => [k, Date.now() - days * 86400000]))));
     g.persist();
     if (setup.scene) {
       const players = setup.duo ? g.save.profiles : [g.save.profiles[0]];
@@ -275,7 +277,7 @@ for (const chooser of [0, 1]) {
   const onHalf = boxes.every((b) => (chooser === 0 ? b.l + b.w <= 640 : b.l >= 640));
   const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.l + a.w <= b.l || b.l + b.w <= a.l || a.t + a.h <= b.t || b.t + b.h <= a.t));
   const hat = await page.evaluate((c) => !!document.querySelector(`[data-test="chimp-p${c + 1}"] .hat`), chooser);
-  ok(`two players, ${chooser ? 'right' : 'left'} child's turn: all four places are on their half, apart, and their chimp has the hat`, onHalf && apart && hat && boxes.every((b) => b.w >= 150 && b.h >= 150));
+  ok(`two players, ${chooser ? 'right' : 'left'} child's turn: all six places are on their half, apart, and their chimp has the hat`, onHalf && apart && hat && boxes.every((b) => b.w >= 150 && b.h >= 150));
   if (chooser === 0) await page.screenshot({ path: 'shots/check-hub-duo.png' });
   await t.close();
 }
@@ -387,6 +389,181 @@ for (const chooser of [0, 1]) {
     await page.waitForTimeout(100);
   }
   ok('"now you say it" shows the child\'s face in a speech bubble on their own side, with their name tag glowing', !!cue && cue.face && (cue.glow === 'p1' ? cue.x < 640 : cue.x > 640), `(${JSON.stringify(cue)})`);
+  await t.close();
+}
+// ---- L. Lily Pond: the leaf that is tapped is hopped to, every chimp wobbles once and recovers, both taste answers are right ----
+for (const [duo, answer] of [[false, 'yum'], [false, 'notforme'], [true, 'yum']]) {
+  const t = await open(true, { scene: 'try', duo });
+  const { page } = t;
+  await page.evaluate(() => {
+    window.__wobbles = {};
+    new MutationObserver((ms) => ms.forEach((m) => {
+      const el = m.target;
+      const id = el.dataset?.test;
+      if (!id?.startsWith('chimp-')) return;
+      const inWater = el.classList.contains('in-water');
+      if (inWater && !el.__in) window.__wobbles[id] = (window.__wobbles[id] ?? 0) + 1;
+      el.__in = inWater;
+    })).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+  });
+  let hops = 0, landed = 0, cheered = null, leafBox = null, done = false;
+  for (let i = 0; i < 900 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) {
+      if (duo && cheered === null) {
+        // the child whose chimp is not the worried one taps their own chimp: it cheers
+        await tap(t, '[data-test="chimp-p2"]');
+        cheered = await page.evaluate(() => [...document.querySelectorAll('.cloud')].some((c) => /can do it|Go on|here/.test(c.textContent)) && !!document.querySelector('.cheer-heart'));
+      }
+      await tap(t, '[data-test^="stop-"]:not(.hit)');
+    } else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has(`[data-test="card-${answer}"]:not(.dim):not(.chosen)`)) await tap(t, `[data-test="card-${answer}"]:not(.dim):not(.chosen)`);
+    else if (await has('[data-test="card-try"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-try"]');
+    else if (await has('.leaf.nudge')) {
+      const leaf = await page.locator('.leaf.nudge').first().evaluate((el) => ({ id: el.dataset.test, x: el.offsetLeft + 75, y: el.offsetTop + 75, w: el.offsetWidth, h: el.offsetHeight }));
+      leafBox = leaf;
+      await page.touchscreen.tap(leaf.x, leaf.y);
+      await page.waitForTimeout(250);
+      hops++;
+      // the chimp on that side is now on (or, after a wobble, beside) the leaf that was tapped
+      const who = leaf.id.split('-')[1];
+      const at = await page.locator(`[data-test="chimp-${who}"]`).evaluate((el) => ({ x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight }));
+      if (Math.abs(at.x - leaf.x) < 110 && Math.abs(at.y - leaf.y) < 90) landed++;
+    } else if (await has('[data-test^="fruit-"].nudge')) await tap(t, '[data-test^="fruit-"].nudge');
+    await page.waitForTimeout(40);
+  }
+  const wob = await page.evaluate(() => window.__wobbles);
+  const who = duo ? 'two players' : 'one player';
+  if (answer === 'yum') {
+    ok(`pond, ${who}: a tap on the next leaf hops the chimp to it`, hops >= (duo ? 8 : 4) && landed === hops, `(${landed} of ${hops})`);
+    ok(`pond, ${who}: each chimp wobbles exactly once and gets across`, done && wob['chimp-p1'] === 1 && wob['chimp-p2'] === 1, `(${JSON.stringify(wob)})`);
+    ok(`pond, ${who}: a leaf is big enough to tap`, !!leafBox && leafBox.w >= 150 && leafBox.h >= 150);
+  }
+  if (duo) ok('pond, two players: the waiting child can cheer while the other does Stop, and a heart goes to their friend', cheered === true);
+  else ok(`pond: "${answer === 'yum' ? 'Yum!' : 'Not for me.'}" is accepted and the scene finishes`, done);
+  if (done && answer === 'yum' && !duo) {
+    const last = await page.evaluate(() => window.__game.save.profiles[0].last?.try);
+    ok('the day a place was played is saved', !!last && Date.now() - last < 60000);
+  }
+  await t.close();
+}
+
+// ---- M. the Toy Room: the toy touched is the one tidied, clothes go on the chimp they hang beside, the door opens last ----
+{
+  const t = await open(false, { scene: 'job', duo: false });
+  const { page } = t;
+  await page.waitForSelector('[data-test="toy-0"]');
+  await page.waitForTimeout(900);
+  await tap(t, '[data-test="toy-0"]');
+  await page.waitForTimeout(700);
+  ok('toy room: a toy tapped before tidy-up time stays where it is', (await page.locator('[data-test="toy-0"]:not(.settled)').count()) === 1);
+  await t.close();
+}
+for (const duo of [false, true]) {
+  const t = await open(true, { scene: 'job', duo });
+  const { page } = t;
+  let right = 0, wrong = 0, cheered = null, worn = 0, wornWrong = 0, doorShutWhileBusy = true, done = false, laterPic = null;
+  for (let i = 0; i < 900 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) { for (const id of ['p1', 'p2']) if (await has(`[data-test="chimp-${id}"]`)) await tap(t, `[data-test="chimp-${id}"]`); }
+    else if (await has('[data-test="card-now"]:not(.dim):not(.chosen)')) {
+      if (duo && cheered === null) {
+        await tap(t, '[data-test="chimp-p2"]');
+        cheered = await page.evaluate(() => [...document.querySelectorAll('.cloud')].some((c) => /Come on|go|can do it/.test(c.textContent)) && !!document.querySelector('.cheer-heart'));
+      }
+      if (laterPic === null) laterPic = await page.locator('[data-test="card-later"] img').first().getAttribute('class').catch(() => null);
+      await tap(t, '[data-test="card-now"]');
+    } else if (await has('[data-test^="toy-"].nudge')) {
+      doorShutWhileBusy &&= !(await has('.garden-door.open'));
+      // touch the lowest toy still waiting, near the top of its box, where a neighbour's touch area is closest
+      const pick = await page.evaluate(() => {
+        const ls = [...document.querySelectorAll('[data-test^="toy-"]:not(.settled)')].sort((a, b) => b.offsetTop - a.offsetTop);
+        return { id: ls[0].dataset.test, x: ls[0].offsetLeft + 65, y: ls[0].offsetTop + 130 * 0.3 };
+      });
+      await page.touchscreen.tap(pick.x, pick.y);
+      await page.waitForTimeout(60);
+      (await page.locator(`[data-test="${pick.id}"].settled`).count()) || !(await page.locator(`[data-test="${pick.id}"]`).count()) ? right++ : wrong++;
+    } else if (await has('[data-test^="wear-"].nudge')) {
+      // while there is still something to put on, the door is shut
+      doorShutWhileBusy &&= !(await has('.garden-door.open'));
+      const id = await page.locator('[data-test^="wear-"].nudge').first().getAttribute('data-test');
+      const [, pid, what] = id.split('-');
+      await tap(t, `[data-test="${id}"]`);
+      await page.waitForTimeout(150);
+      const on = await page.evaluate(({ pid, what }) => ({
+        mine: document.querySelector(`[data-test="chimp-${pid}"] .wear-${what}`)?.childElementCount > 0,
+        other: [...document.querySelectorAll('.chimp')].filter((c) => c.dataset.test !== `chimp-${pid}`).some((c) => c.querySelector(`.wear-${what}`)?.childElementCount > 0 && !c.dataset.had?.includes(what)),
+      }), { pid, what });
+      on.mine ? worn++ : wornWrong++;
+      await page.evaluate(({ pid, what }) => { const c = document.querySelector(`[data-test="chimp-${pid}"]`); c.dataset.had = (c.dataset.had ?? '') + what; }, { pid, what });
+    }
+    await page.waitForTimeout(40);
+  }
+  const who = duo ? 'two players' : 'one player';
+  ok(`toy room, ${who}: the toy touched is the one that goes in the box`, right === 8 && wrong === 0, `(${right} of ${right + wrong})`);
+  ok(`toy room, ${who}: every piece of clothing lands on the chimp it hangs beside`, worn === (duo ? 6 : 3) && wornWrong === 0, `(${worn} of ${worn + wornWrong})`);
+  ok(`toy room, ${who}: the door stays shut until the jobs are done, then opens`, done && doorShutWhileBusy && (await page.locator('.garden-door.open').count()) === 1);
+  if (duo) ok('toy room, two players: the child who is not choosing can cheer, and a heart goes to their friend', cheered === true);
+  if (!duo) ok('toy room: the "later" card does not use the teddy, which is the picture for this place', !!laterPic && !laterPic.includes('e-teddy'), `(${laterPic})`);
+  if (!duo) await page.screenshot({ path: 'shots/check-job-done.png' });
+  await t.close();
+}
+
+// ---- N. the treehouse with six places: fixed spots, big enough, and a sparkle on what nobody here has played this week ----
+{
+  const spots = [];
+  for (const last of [[{}], [{ sorry: 0, kind: 8, try: 6 }]]) {
+    const t = await open(true, { scene: 'hub', duo: false, last });
+    const { page } = t;
+    await page.waitForSelector('[data-test="place-job"]');
+    await page.waitForTimeout(700);
+    const places = await page.evaluate(() => [...document.querySelectorAll('.place')].map((p) => ({ id: p.dataset.test.slice(6), l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, h: p.offsetHeight, fresh: p.dataset.fresh === '1' })));
+    spots.push(places);
+    if (spots.length === 1) {
+      const apart = places.every((a, i) => places.every((b, j) => i === j || a.l + a.w + 20 <= b.l || b.l + b.w + 20 <= a.l));
+      ok('treehouse, one player: six places in one row, on the screen, apart and big enough', places.length === 6 && apart && places.every((b) => b.l >= 0 && b.l + b.w <= 1280 && b.w >= 150 && b.h >= 150 && b.t === places[0].t));
+      ok('treehouse: with nothing played yet, every place has the sparkle', places.every((p) => p.fresh));
+      await page.screenshot({ path: 'shots/check-hub-solo.png' });
+    } else {
+      const fresh = places.filter((p) => p.fresh).map((p) => p.id).sort().join(',');
+      ok('treehouse: the sparkle is only on places not played in the last seven days', fresh === 'job,kind,no,share', `(${fresh})`);
+      ok('treehouse: every place keeps its own spot', spots[0].every((p, i) => p.id === places[i].id && p.l === places[i].l && p.t === places[i].t));
+    }
+    await t.close();
+  }
+  {
+    // a child who taps the sparkle itself has chosen that place
+    const t = await open(false, { scene: 'hub', duo: false, last: [{ sorry: 0 }] });
+    const { page } = t;
+    await page.waitForSelector('[data-test="place-try"] .fresh');
+    await page.waitForTimeout(2600);
+    const c = await t.centre('[data-test="place-try"] .fresh');
+    await page.touchscreen.tap(c.x + 14, c.y - 14);
+    let went = true;
+    await page.waitForFunction(() => window.__scene === 'try', null, { timeout: 10000 }).catch(() => (went = false));
+    ok('treehouse: a tap on the sparkle chooses the place it sits on', went);
+    await t.close();
+  }
+  // two players: a place either child has played this week has no sparkle
+  const t = await open(true, { scene: 'hub', duo: true, chooser: 0, last: [{ try: 1 }, { job: 2, try: 30 }] });
+  const { page } = t;
+  await page.waitForSelector('[data-test="place-job"]');
+  await page.waitForTimeout(500);
+  const fresh = await page.evaluate(() => [...document.querySelectorAll('.place')].filter((p) => p.dataset.fresh === '1').map((p) => p.dataset.test.slice(6)).sort().join(','));
+  ok('treehouse, two players: no sparkle on a place either child has played this week', fresh === 'kind,no,share,sorry', `(${fresh})`);
+  // a save from before play dates were kept: what has been played counts as played today
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('chimp-treehouse-v1'));
+    s.profiles.forEach((p) => { delete p.last; p.plays = { sorry: 2, no: 1 }; });
+    localStorage.setItem('chimp-treehouse-v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__scene === 'start');
+  const old = await page.evaluate(() => window.__game.save.profiles[0].last);
+  ok('an older save: places already played do not sparkle, new ones do', !!old?.sorry && !!old?.no && !old?.try && Date.now() - old.sorry < 60000);
   await t.close();
 }
 await browser.close();

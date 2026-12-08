@@ -14,6 +14,8 @@ export interface Profile {
   chimp: ChimpLook;
   met: boolean;
   plays: Record<string, number>;
+  /** when each habit was last played, so the treehouse can point out a place not played this week */
+  last?: Record<string, number>;
   feelings: { t: number; f: string }[];
   spotted: Spotted[];
   plans: { t: number; plan: string }[];
@@ -70,6 +72,11 @@ function load(): Save {
         const b = blank();
         s.settings = { ...b.settings, ...s.settings };
         s.profiles = s.profiles.map((p, i) => ({ ...b.profiles[i], ...p, kid: { ...b.profiles[i].kid, ...p.kid }, chimp: { ...b.profiles[i].chimp, ...p.chimp } })) as [Profile, Profile];
+        // Saves from before play dates were kept: a habit that has been played counts as played today.
+        for (const p of s.profiles) {
+          p.last ??= {};
+          for (const habit of Object.keys(p.plays)) if (p.plays[habit] > 0) p.last[habit] ??= Date.now();
+        }
         return s;
       }
     }
@@ -135,8 +142,14 @@ export function lockUntilTomorrow() {
 
 export function notePlay(p: Profile, habit: string) {
   p.plays[habit] = (p.plays[habit] ?? 0) + 1;
+  (p.last ??= {})[habit] = Date.now();
   persist();
 }
+
+const WEEK = 7 * 24 * 3600_000;
+/** True if none of these players has played this habit in the last seven days. */
+export const notPlayedThisWeek = (players: Profile[], habit: string) =>
+  players.every((p) => !(p.last?.[habit] && Date.now() - p.last[habit] < WEEK));
 
 /* ---------- IndexedDB for voice clips ---------- */
 let dbp: Promise<IDBDatabase> | null = null;

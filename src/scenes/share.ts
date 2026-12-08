@@ -5,8 +5,8 @@ import { Cancel, go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, other, session } from '../core/store';
 import { FAST } from '../core/voice';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, puff, sayCue, sparkles, stand, tapItem, villager } from '../ui/parts';
-import { type Actor, chooseStep, forOne, hugOne, hugStep, stopStep } from '../ui/routine';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, sayCue, sparkles, stand, tapItem, villager } from '../ui/parts';
+import { type Actor, cheerers, chooseStep, forOne, hugOne, hugStep, stopStep } from '../ui/routine';
 
 /* ---------- the loop of track ---------- */
 const CX = 640;
@@ -209,17 +209,7 @@ export async function shareScene(ctx: Ctx) {
   const headOf = (el: HTMLElement) => ({ x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + 34 });
 
   /* ---------- cheering: the job of whoever is waiting ---------- */
-  const cheering = new Set<Actor>();
-  const cheer = (a: Actor, n: number) => {
-    a.chimp.act('jump', 600);
-    sfx.cheer();
-    const c = centreOf(a.chimp.el);
-    puff(ctx.root, Math.min(c.x, 960), c.y - 170, CHEERS[n % CHEERS.length], '#2a62d9');
-  };
-  actors.filter((a) => a.human).forEach((a) => {
-    let n = 0;
-    ctx.on(a.chimp.el, () => cheering.has(a) && cheer(a, n++));
-  });
+  const crowd = cheerers(ctx, actors, CHEERS);
 
   /**
    * Once round the loop, a quarter at a time. `drivers` each get a toot button on their own
@@ -230,7 +220,7 @@ export async function shareScene(ctx: Ctx) {
     const watching = waiters.filter((a) => a.human);
     const timers = watching.map((a) => sandTimer(spotX(a), SPOT_Y));
     timers.forEach((t) => ctx.root.append(t.el));
-    watching.forEach((a) => cheering.add(a));
+    crowd.start(watching);
     let done = 0;
     let saved = 0;
     let rolling = false;
@@ -242,7 +232,7 @@ export async function shareScene(ctx: Ctx) {
       done++;
       timers.forEach((t) => t.set(1 - done / 4));
       // a chimp with no child behind it cheers by itself
-      waiters.filter((a) => !a.human).forEach((a) => cheer(a, done));
+      waiters.filter((a) => !a.human).forEach((a) => crowd.cheer(a));
     };
     const run = async () => {
       if (rolling) return;
@@ -300,7 +290,7 @@ export async function shareScene(ctx: Ctx) {
     }
     onTrain = null;
     cars.forEach((c) => (c.el.style.pointerEvents = ''));
-    cheering.clear();
+    crowd.stop();
     buttons.forEach((b) => b.remove());
     waiting.forEach((el) => el.classList.remove('nudge'));
     await ctx.wait(500);

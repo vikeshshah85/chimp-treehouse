@@ -105,6 +105,7 @@ export function puff(root: HTMLElement, x: number, y: number, text = 'Grr!', col
   e.style.textShadow = '0 3px 0 #fff, 0 -3px 0 #fff, 3px 0 0 #fff, -3px 0 0 #fff';
   root.append(e);
   setTimeout(() => e.remove(), 1100);
+  return e;
 }
 
 /** A name tag that tells each child which side is theirs. */

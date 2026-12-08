@@ -28,7 +28,7 @@ To play it the way a child who cannot read would, from pictures and the spoken v
 
 ```
 node tools/kid.mjs serve                        # leave running
-node tools/kid.mjs anyname new solo --goal=share
+node tools/kid.mjs anyname new solo --goal=try
 node tools/kid.mjs anyname tap 1165 580 , listen
 node tools/kid.mjs report                       # touch statistics for every run in shots/kid
 ```
