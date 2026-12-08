@@ -67,6 +67,7 @@ export async function kindScene(ctx: Ctx) {
   const bx = duo ? 640 : 700;
   Object.assign(basket.style, { left: `${bx - 65}px`, top: '640px', zIndex: '9' });
   ctx.root.append(basket);
+  const inBasket: HTMLElement[] = [];
   const spots = duo
     ? [[330, 700], [420, 640], [510, 712], [770, 712], [860, 640], [950, 700]]
     : [[400, 700], [480, 640], [560, 712], [620, 630], [1090, 700], [1170, 640]];
@@ -92,6 +93,12 @@ export async function kindScene(ctx: Ctx) {
         await moveTo(a, bx, 690, 420);
         sfx.drop();
         a.remove();
+        // the apple stays where it can be seen, so the basket fills up into a little heap
+        const n = inBasket.length;
+        const kept = emoji('apple', 46, 'abs');
+        Object.assign(kept.style, { left: `${bx - 23 + [-30, 0, 30, -15, 15, 0][n % 6]}px`, top: `${666 - [0, 0, 0, 20, 20, 38][n % 6]}px`, zIndex: '10', pointerEvents: 'none' });
+        ctx.root.append(kept);
+        inBasket.push(kept);
         basket.classList.remove('pop-in');
         if (--left === 0) res();
       });
@@ -104,6 +111,7 @@ export async function kindScene(ctx: Ctx) {
   hearts(ctx.root, vx, 470, 6);
   await ctx.say('k.thanks1', v);
   basket.remove();
+  inBasket.forEach((a) => a.remove());
   await v.leave();
   actors.forEach((a) => a.chimp.setMood('happy'));
 

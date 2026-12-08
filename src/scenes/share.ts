@@ -5,7 +5,7 @@ import { Cancel, go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, other, session } from '../core/store';
 import { FAST } from '../core/voice';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, puff, sparkles, stand, tapItem, villager } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, puff, sayCue, sparkles, stand, tapItem, villager } from '../ui/parts';
 import { type Actor, chooseStep, forOne, hugOne, hugStep, stopStep } from '../ui/routine';
 
 /* ---------- the loop of track ---------- */
@@ -342,8 +342,10 @@ export async function shareScene(ctx: Ctx) {
     if (from.human) {
       // the child has just heard the words; now there is time to say them
       await forOne(ctx, from, async () => {
+        const done = sayCue(ctx, from.p, from.chimp.el, 'Your turn!');
         await ctx.say('sh.say2');
         await ctx.wait(3000);
+        done();
       });
     }
   };
@@ -423,8 +425,10 @@ export async function shareScene(ctx: Ctx) {
   lead.chimp.setMood('happy');
   await ctx.say('sh.first', lead.chimp);
   await forOne(ctx, lead, async () => {
+    const done = sayCue(ctx, lead.p, lead.chimp.el, 'You go first!');
     await ctx.say('sh.say');
     await ctx.wait(3000);
+    done();
   });
   (comfort as Hug | null)?.cancel();
   friend.chimp.el.classList.remove('nudge', 'settled');

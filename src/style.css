@@ -270,6 +270,15 @@ body.portrait #rotate { display: flex; }
 .place:active .pic { transform: translateY(5px); }
 .flower { position: absolute; z-index: 3; animation: popin .5s both; }
 
+/* ---------- "now you say it" ---------- */
+.say-cue { position: absolute; transform: translateX(-50%); z-index: 22; pointer-events: none; }
+.say-bubble { position: relative; display: flex; align-items: center; gap: 14px; padding: 8px 30px 8px 8px; background: #fff; border: 6px solid #ffc94a; border-radius: 60px; box-shadow: 0 7px 0 rgba(0, 0, 0, .16); font-size: 46px; color: #e8483f; white-space: nowrap; animation: pulse .7s ease-in-out infinite alternate; }
+.say-bubble::after { content: ''; position: absolute; left: 50%; bottom: -26px; margin-left: -16px; border: 16px solid transparent; border-top: 22px solid #ffc94a; border-bottom: 0; }
+/* a thing that hops when it is tapped */
+.hop { animation: act-jump .55s ease-out !important; }
+/* round buttons wiggle, and a wiggle makes the edge come and go: an unseen margin keeps the whole edge live */
+.round-btn::before, .toot-btn::before { content: ''; position: absolute; inset: -16px; border-radius: 50%; }
+
 /* ---------- choo-choo corner ---------- */
 .train-car { position: absolute; height: 150px; transform-origin: 50% 95.3%; pointer-events: none; }
 .train-car svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

@@ -333,4 +333,60 @@ for (const chooser of [0, 1]) {
   ok('tapping the train itself takes it all the way round', drove && done);
   await t.close();
 }
+// ---- K. smaller things: the basket fills, the new plan answers a tap, "now you say it" shows who talks ----
+{
+  const t = await open(true, { scene: 'kind', duo: false });
+  const { page } = t;
+  let most = 0;
+  for (let i = 0; i < 700; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    most = Math.max(most, await page.evaluate(() => [...document.querySelectorAll('img.e-apple')].filter((a) => !a.closest('[data-test="apple"]')).length));
+    if (most >= 6 || (await has('[data-test="ball"]'))) break;
+    if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-help"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-help"]');
+    else if (await has('[data-test="apple"].nudge')) await tap(t, '[data-test="apple"].nudge');
+    await page.waitForTimeout(40);
+  }
+  ok('every apple that goes in can be seen in the basket', most === 6, `(${most} of 6)`);
+  await t.close();
+}
+{
+  const t = await open(false, { scene: 'no', duo: false });
+  const { page } = t;
+  let hopped = false;
+  for (let i = 0; i < 900 && !hopped; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test="toy-p1"]')) {
+      await page.waitForTimeout(500);
+      await tap(t, '[data-test="toy-p1"]');
+      hopped = await page.locator('[data-test="toy-p1"].hop').count() === 1;
+      break;
+    }
+    if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) { for (let k = 0; k < 4; k++) await tap(t, '[data-test="chimp-p1"]'); }
+    else if (await has('.card:not(.dim):not(.chosen)')) await tap(t, '.card:not(.dim):not(.chosen)');
+    else if (await has('[data-test="biscuit"]')) await tap(t, '[data-test="biscuit"]');
+    else if (await has('[data-test="chimp-p1"].nudge')) await tap(t, '[data-test="chimp-p1"]');
+    await page.waitForTimeout(100);
+  }
+  ok('the new plan hops when it is tapped', hopped);
+  await t.close();
+}
+{
+  const t = await open(false, { scene: 'sorry', duo: true });
+  const { page } = t;
+  let cue = null;
+  for (let i = 0; i < 1500 && !cue; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('.say-cue')) { cue = await page.evaluate(() => { const c = document.querySelector('.say-cue'); const r = c.getBoundingClientRect(); return { face: !!c.querySelector('.dot'), x: r.left + r.width / 2, glow: document.querySelector('.banner.choosing')?.dataset.p }; }); break; }
+    if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) { for (const id of ['p1', 'p2']) for (let k = 0; k < 4; k++) await tap(t, `[data-test="chimp-${id}"]`); }
+    else if (await has('[data-test="card-sorry"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-sorry"]');
+    else if (await has('.block.loose.nudge')) await tap(t, '.block.loose.nudge');
+    await page.waitForTimeout(100);
+  }
+  ok('"now you say it" shows the child\'s face in a speech bubble on their own side, with their name tag glowing', !!cue && cue.face && (cue.glow === 'p1' ? cue.x < 640 : cue.x > 640), `(${JSON.stringify(cue)})`);
+  await t.close();
+}
 await browser.close();

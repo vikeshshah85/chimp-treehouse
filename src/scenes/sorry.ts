@@ -4,7 +4,7 @@ import { glide, type Hug } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, other, session } from '../core/store';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, nearestTo } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, nearestTo, sayCue } from '../ui/parts';
 import { type Actor, chooseStep, forOne, hugOne, hugStep, stopStep } from '../ui/routine';
 
 const COLOURS = ['#ff6b5e', '#ffb92e', '#58c96b', '#3fb8af', '#9b6bf2', '#ff8cc0'];
@@ -189,8 +189,10 @@ export async function sorryScene(ctx: Ctx) {
     A.chimp.setMood('sorry');
     await ctx.say('s.sorry', A.chimp);
     await forOne(ctx, A, async () => {
+      const done = sayCue(ctx, A.p, A.chimp.el, 'Sorry!');
       await ctx.say('s.say');
       await ctx.wait(3000);
+      done();
     });
 
     const sendTargets: HTMLElement[] = [];

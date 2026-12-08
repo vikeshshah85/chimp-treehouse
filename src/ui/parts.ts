@@ -153,6 +153,20 @@ export function nearestTo<T extends HTMLElement>(e: PointerEvent, els: T[]): T |
 export const moveTo = (el: HTMLElement, cx: number, cy: number, ms?: number, ease?: string) =>
   glide(el, cx - el.offsetWidth / 2, cy - el.offsetHeight / 2, ms, ease);
 
+/**
+ * "Now you say it": the child's own face with a speech bubble appears over their chimp for as long
+ * as the game is listening, so a child who cannot read can see that it is their turn to talk.
+ * Returns a function that takes it away.
+ */
+export function sayCue(ctx: Ctx, p: Profile, chimp: HTMLElement, words: string) {
+  const c = centreOf(chimp);
+  const el = h('div', { class: 'say-cue' }, h('div', { class: 'say-bubble' }, kidFace(p.kid, 72), h('b', null, words)));
+  el.style.left = `${Math.max(190, Math.min(1090, c.x))}px`;
+  el.style.top = `${chimp.offsetTop - 118}px`;
+  ctx.root.append(el);
+  return () => el.remove();
+}
+
 /** Little house button: back to the treehouse. */
 export function homeButton(ctx: Ctx) {
   const b = h('button', { class: 'home-btn tappable', 'data-test': 'home' });

@@ -96,8 +96,18 @@ export async function noScene(ctx: Ctx) {
   actors.forEach((a, i) => {
     const plan = plans.find((p) => p.id === picks[i])!;
     const c = centreOf(a.chimp.el);
-    const toy = emoji(plan.pic, 120, 'abs bob pop-in');
-    Object.assign(toy.style, { left: `${c.x + (c.x < 640 ? 110 : -230)}px`, top: '600px', zIndex: '7' });
+    // The new plan is something to play with, not just a picture: it wiggles, and every tap makes
+    // it hop and the chimp jump. Nothing waits for it; the story carries on either way.
+    const toy = tapItem(plan.pic, 120, c.x + (c.x < 640 ? 170 : -170), 662, `toy-${a.p.id}`);
+    toy.style.zIndex = '7';
+    toy.classList.add('nudge');
+    ctx.on(toy, () => {
+      toy.classList.remove('nudge', 'hop');
+      void toy.offsetWidth;
+      toy.classList.add('hop');
+      a.chimp.act('jump', 600);
+      sfx.boing();
+    });
     ctx.root.append(toy);
     a.chimp.setMood('joy');
   });
