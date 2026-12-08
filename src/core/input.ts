@@ -39,7 +39,7 @@ export function hugStart(ctx: Ctx, el: Element, onProgress: (p: number) => void,
       const dt = now - last;
       last = now;
       if (fingers.size > 0) p += dt / need;
-      else p -= dt / 9000;
+      else p -= dt / 60000; // it fades very slowly, so a child who taps once a second still gets there
       p = clamp(p, 0, 1);
       onProgress(p);
       if (fingers.size > 0 && now - lastBeep > 260) {

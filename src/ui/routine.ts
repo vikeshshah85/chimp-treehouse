@@ -5,7 +5,7 @@ import { type Hug, hugStart } from '../core/input';
 import { onShout } from '../core/mic';
 import type { Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
-import type { Profile } from '../core/store';
+import { type Profile, session } from '../core/store';
 import { FAST } from '../core/voice';
 import { cardRow, type CardSpec, centreOf, hearts, hugRing, placeRow, puff, stopHand } from './parts';
 
@@ -115,23 +115,39 @@ const talkerFor = (line: string, actor: Actor) => (LINES[line]?.[0] === 'chimp' 
 
 /**
  * CHOOSE. Picture cards. Each choice is read aloud, with its card wiggling, before the child picks.
- * An unhelpful pick plays out gently and the child tries again with the cards in new places.
+ * An unhelpful pick plays out gently and the child tries again. The cards come back in a
+ * random order (sometimes the same one), so tapping the same spot again is not a way through.
+ * After two unhelpful picks only the helpful cards are offered, so nobody is kept waiting long.
+ * With two children, the game shows and says whose choice it is.
  * Returns the id of the helpful choice that was picked.
  */
 export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line = 'r.choose', top = 170): Promise<string> {
   // the helpful card must not always sit in the same place
   let order = choices.some((c) => c.bad) && Math.random() < 0.5 ? [...choices].reverse() : [...choices];
   let first = true;
+  let wrong = 0;
+  // The screen cannot tell whose finger it is, so with two children the chooser is shown and named:
+  // their chimp jumps, their name tag wiggles, and the narrator says their chimp's name.
+  const shown = session.players.length === 2 && actor.human;
+  const tag = shown ? ctx.root.querySelector<HTMLElement>(`.banner[data-p="${actor.p.id}"]`) : null;
+  const name = `name.${actor.p.chimp.name}`;
   for (;;) {
     const { row, map } = cardRow(order, order.length > 2);
     placeRow(row, actor.ux, top);
     ctx.root.append(row);
     const cards = [...map.values()];
+    const pick = Promise.race(order.map((c) => ctx.tap(map.get(c.id)!).then(() => c)));
+    if (shown) {
+      tag?.classList.add('choosing');
+      actor.chimp.act('jump', 600);
+      if (first && LINES[name]) await Promise.race([ctx.say(name), pick]);
+    }
     const picked = await ctx.promptEach(
       first ? line : 'r.again',
       order.map((c) => ({ line: c.line, targets: [map.get(c.id)!], by: talkerFor(c.line, actor) })),
-      Promise.race(order.map((c) => ctx.tap(map.get(c.id)!).then(() => c))),
+      pick,
     );
+    tag?.classList.remove('choosing');
     sfx.pop();
     cards.forEach((c) => c.classList.add('dim', 'settled'));
     map.get(picked.id)!.classList.remove('dim');
@@ -142,7 +158,11 @@ export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line
     if (!picked.bad) return picked.id;
     await picked.bad();
     first = false;
-    order = order.length === 2 ? [order[1], order[0]] : [...order.slice(1), order[0]];
+    wrong++;
+    order = (wrong >= 2 ? order.filter((c) => !c.bad) : order)
+      .map((c) => ({ c, k: Math.random() }))
+      .sort((a, b) => a.k - b.k)
+      .map((x) => x.c);
   }
 }
 

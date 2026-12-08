@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "playtest": "node tools/playtest.mjs",
+    "kid": "node tools/kid.mjs",
     "voice": "node tools/gen-voice.mjs && node tools/level-voice.mjs"
   },
   "devDependencies": {

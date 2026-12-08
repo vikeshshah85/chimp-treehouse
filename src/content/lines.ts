@@ -71,6 +71,7 @@ export const LINES: Record<string, [Voice, string]> = {
   'r.hug': ['nar', 'Now give your chimp a *hug*. Hold it tight.'],
   'r.choose': ['nar', 'Now *you* choose. What shall we do?'],
   'r.again': ['nar', 'Hmm. That did not help. Try *again*.'],
+  'r.tick': ['nar', 'Tap the *tick*.'],
   'r.grumble': ['nar', 'Your chimp needs a little *grumble*. Tap your chimp!'],
   'r.enough': ['nar', 'That is enough grumbling. Tap the hand and say *Stop*!'],
 
@@ -80,7 +81,7 @@ export const LINES: Record<string, [Voice, string]> = {
   's.mine': ['chimp', 'My turn! Mine! *MINE*!'],
   's.crash': ['nar', 'Oh no! The tower fell *down*.'],
   's.friendsad': ['friend', 'Our tower! I feel so *sad*.'],
-  's.comfort': ['nar', 'Give your sad chimp a *hug*.'],
+  's.comfort': ['nar', 'Give your sad chimp a *hug*. Hold it tight.'],
   's.notme': ['chimp', "It wasn't *me*!"],
   's.fast': ['nar', 'Whoosh! The chimp went too *fast*!'],
   's.c.hide': ['nar', 'Run and *hide*.'],
@@ -100,7 +101,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'mission.sorry': ['nar', 'Real-life mission. Say *sorry*, then put it right.'],
 
   // ----- habit 3: being kind -----
-  'k.intro': ['nar', 'Look! Somebody on Helping Lane needs *help*.'],
   'k.tort': ['v1', 'Oh dear. I dropped all my *apples*.'],
   'k.chimpno': ['chimp', "I don't want to help. I want to *play*!"],
   'k.c.play': ['nar', 'Run off and *play*.'],
@@ -131,11 +131,10 @@ export const LINES: Record<string, [Voice, string]> = {
 
   // ----- habit 8: when no means no -----
   'n.intro': ['nar', 'It is snack time in the treehouse. Tap the *biscuit*!'],
-  'n.yum': ['chimp', 'Yum yum *yum*!'],
   'n.more': ['chimp', 'More! I want *another* one!'],
   'n.keeper.no': ['keeper', '*No*. No more biscuits today.'],
   'n.want': ['chimp', "But I want it NOW! It's not *fair*!"],
-  'n.hug': ['nar', 'Give your chimp a *hug*. Help it hear the no.'],
+  'n.hug': ['nar', 'Give your chimp a *hug*. Hold it tight.'],
   'n.accept': ['chimp', 'OK. No means *no*.'],
   'n.plan': ['nar', 'Now make a new *plan*. What shall we do instead?'],
   'n.p.ball': ['nar', 'Play *ball*.'],
@@ -148,7 +147,6 @@ export const LINES: Record<string, [Voice, string]> = {
 
   // ----- habit 9: learning to share (taking turns) -----
   'sh.intro': ['nar', 'Choo choo! A little train. It has just *one* seat.'],
-  'sh.owl': ['keeper', 'One at a time! This chimp was here *first*.'],
   'sh.mine': ['chimp', 'Me first! I want a go *NOW*!'],
   'sh.hey': ['friend', 'Hey! I was *waiting*!'],
   'sh.feel': ['nar', 'Your chimp is so *excited*. Waiting is hard.'],
@@ -177,7 +175,7 @@ export const LINES: Record<string, [Voice, string]> = {
   'e.sun': ['nar', 'The sun is going down. Playtime is *over* for today.'],
   'e.keeper': ['keeper', '*No* more play today, little chimps. Time for bed.'],
   'e.want': ['chimp', 'Nooo! One more *game*!'],
-  'e.hug': ['nar', 'Give your chimp a *hug*.'],
+  'e.hug': ['nar', 'Give your chimp a *hug*. Hold it tight.'],
   'e.accept': ['chimp', 'OK. No means *no*. I can play again another day.'],
   'e.plan': ['nar', 'What will *you* do now? Pick your new plan.'],
   'e.p.outside': ['nar', 'Play *outside*.'],
@@ -191,4 +189,5 @@ export const LINES: Record<string, [Voice, string]> = {
 
   // ----- robot disco -----
   'd.go': ['nar', 'Robot disco! Tap your chimp to make it *dance*!'],
+  'd.end': ['nar', 'What a dance! Back to the *treehouse*.'],
 };

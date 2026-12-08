@@ -174,6 +174,12 @@ export async function shareScene(ctx: Ctx) {
     setTimeout(() => e.remove(), 1000);
   };
 
+  // The train is the most inviting thing on the screen, so a tap on it counts as a toot
+  // for whoever's turn it is. The button stays: it is the big, plain target.
+  let onTrain: (() => void) | null = null;
+  const listen = (c: Car) => ctx.on(c.el, () => onTrain?.());
+  listen(engine);
+
   /* ---------- getting in and out ---------- */
   const sit = (a: Actor, c: Car) => {
     a.chimp.el.remove();
@@ -254,11 +260,16 @@ export async function shareScene(ctx: Ctx) {
     };
     const toot = () => {
       // every tap toots straight away; taps made while the train is moving are saved up
+      ctx.poke(); // busy driving: the prompt does not repeat over the child
       sfx.toot();
       steam();
       if (done + saved < 4) saved++;
       void run();
     };
+    if (tappers.length) {
+      onTrain = () => done < 4 && toot();
+      cars.forEach((c) => (c.el.style.pointerEvents = 'auto'));
+    }
     const buttons = tappers.map((a) => {
       const b = h('button', { class: 'toot-btn tappable pop-in', 'data-test': `toot-${a.p.id}` }, emoji('train', 100));
       b.style.left = `${spotX(a) - 75}px`;
@@ -287,6 +298,8 @@ export async function shareScene(ctx: Ctx) {
       if (watching.length) await ctx.prompt('sh.cheer', waiting, auto);
       else await auto;
     }
+    onTrain = null;
+    cars.forEach((c) => (c.el.style.pointerEvents = ''));
     cheering.clear();
     buttons.forEach((b) => b.remove());
     waiting.forEach((el) => el.classList.remove('nudge'));
@@ -335,10 +348,12 @@ export async function shareScene(ctx: Ctx) {
   sfx.toot();
   void roll(0, 1300).catch(() => {});
   await ctx.say('sh.intro');
+  // the hat shows whose turn it is; the story no longer stops for the owl to say so
   wear(friend.chimp.el);
   sfx.pop();
   friend.chimp.setMood('joy');
-  await ctx.say('sh.owl', nana);
+  friend.chimp.act('jump', 600);
+  await ctx.wait(600);
   friend.chimp.setMood('happy');
   await walk(friend, friend === L ? 320 : 960, 700);
 
@@ -355,9 +370,17 @@ export async function shareScene(ctx: Ctx) {
   // The child whose chimp was waiting can hug it while the other child does Stop and Choose.
   // It is an invitation: nothing waits for it.
   let comfort: Hug | null = null;
-  if (friend.human) {
+  let comforted = false;
+  const offerComfort = () => {
+    comforted = false;
+    friend.chimp.el.classList.remove('settled');
+    friend.chimp.setMood('sad');
     comfort = hugOne(ctx, friend, 'sorry');
+    comfort.done.then((hugged) => (comforted = hugged), () => {});
     friend.chimp.el.classList.add('nudge');
+  };
+  if (friend.human) {
+    offerComfort();
     await ctx.say('s.comfort');
   }
 
@@ -369,7 +392,9 @@ export async function shareScene(ctx: Ctx) {
     {
       id: 'push', pic: 'run', line: 'sh.c.push',
       bad: async () => {
-        // deliberately dull: the train does not move, nobody cheers, and the friend is still sad
+        // deliberately dull: the train does not move, nobody cheers, and the friend is still sad,
+        // so the other child's hug is on offer again while this plays out
+        if (friend.human && comforted) offerComfort();
         sit(lead, engine);
         await ctx.say('sh.push.result');
         lead.chimp.setMood('sad');
@@ -386,7 +411,7 @@ export async function shareScene(ctx: Ctx) {
   await ctx.say('sh.first', lead.chimp);
   await ctx.say('sh.say');
   await ctx.wait(3000);
-  comfort?.cancel();
+  (comfort as Hug | null)?.cancel();
   friend.chimp.el.classList.remove('nudge', 'settled');
   friend.chimp.setMood('joy');
   await walk(lead, homeX(lead), 600);
@@ -427,6 +452,7 @@ export async function shareScene(ctx: Ctx) {
     const c = makeCar(spec, 172 + i * 150);
     c.el.classList.add('fade-in');
     cars.push(c);
+    listen(c);
     ctx.root.append(c.el);
     sfx.place();
   });

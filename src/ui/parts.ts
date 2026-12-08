@@ -5,6 +5,7 @@ import { h, rand, svg } from '../core/dom';
 import { glide } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
+import { toStage } from '../core/stage';
 import { type Profile, session } from '../core/store';
 import { lineText } from '../core/voice';
 
@@ -109,7 +110,7 @@ export function puff(root: HTMLElement, x: number, y: number, text = 'Grr!', col
 /** A name tag that tells each child which side is theirs. */
 export function banner(p: Profile, z: Zone) {
   // sits along the bottom of the child's half, clear of the caption and cards; grows with the name
-  const b = h('div', { class: 'banner' }, kidFace(p.kid, 40), h('span', null, p.name));
+  const b = h('div', { class: 'banner', 'data-p': p.id }, kidFace(p.kid, 40), h('span', null, p.name));
   b.style.background = p.color;
   b.style.left = `${z.cx}px`;
   if (p.name.length > 9) b.style.fontSize = '22px';
@@ -139,6 +140,15 @@ export function tapItem(pic: EmojiName, size: number, cx: number, cy: number, te
   Object.assign(el.style, { left: `${cx - box / 2}px`, top: `${cy - box / 2}px`, width: `${box}px`, height: `${box}px`, display: 'grid', placeItems: 'center' });
   return el;
 }
+/**
+ * Touch areas are generous, so those of neighbours overlap. Of the things still waiting to be
+ * tapped, this is the one whose middle is nearest the finger: what a child touches is what moves.
+ */
+export function nearestTo<T extends HTMLElement>(e: PointerEvent, els: T[]): T | undefined {
+  const p = toStage(e);
+  const far = (el: T) => Math.hypot(el.offsetLeft + el.offsetWidth / 2 - p.x, el.offsetTop + el.offsetHeight / 2 - p.y);
+  return [...els].sort((a, b) => far(a) - far(b))[0];
+}
 /** Glide an element so its centre lands on a point. */
 export const moveTo = (el: HTMLElement, cx: number, cy: number, ms?: number, ease?: string) =>
   glide(el, cx - el.offsetWidth / 2, cy - el.offsetHeight / 2, ms, ease);
@@ -162,7 +172,7 @@ export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiNam
     'div',
     { class: 'mission pop-in' },
     h('h2', null, 'REAL-LIFE MISSION'),
-    h('div', { class: 'steps' }, ...steps.map((s) => h('div', { class: 'step' }, emoji(s.pic, 110), s.word))),
+    h('div', { class: 'steps' }, ...steps.map((s) => h('div', { class: 'step' }, emoji(s.pic, 84), s.word))),
     h('p', null, text),
   );
   ctx.root.append(card);
@@ -180,7 +190,10 @@ export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiNam
   const tick = tickButton(640, 650);
   tick.style.zIndex = '31';
   ctx.root.append(tick);
-  await ctx.prompt(line, [tick], ctx.tap(tick));
+  // the tick works from the start; the mission is said once, and the short line is the one that repeats
+  const tapped = ctx.tap(tick);
+  await Promise.race([ctx.say(line), tapped]);
+  await ctx.prompt('r.tick', [tick], tapped);
   sfx.pop();
   card.remove();
   tick.remove();

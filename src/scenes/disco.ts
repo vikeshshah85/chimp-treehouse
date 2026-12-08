@@ -20,9 +20,11 @@ export async function discoScene(ctx: Ctx, params?: { next?: string }) {
     return c;
   });
   const moves = ['jump', 'spin', 'shake'];
+  let over = false;
   chimps.forEach((c, i) => {
     let k = i;
     ctx.on(c.el, () => {
+      if (over) return;
       c.act(moves[k++ % moves.length], 700);
       sfx.sparkle();
       const p = centreOf(c.el);
@@ -33,7 +35,11 @@ export async function discoScene(ctx: Ctx, params?: { next?: string }) {
   ctx.onEnd(stopDisco);
   void ctx.say('d.go').catch(() => {});
   await ctx.wait(15000);
+  // the end is said aloud, so the treehouse never appears under a finger that is still dancing
+  over = true;
   stopDisco();
+  chimps.forEach((c) => c.el.classList.remove('dancing'));
   await ctx.wait(500);
+  await ctx.say('d.end');
   go(params?.next ?? (session.active ? 'hub' : 'start'));
 }

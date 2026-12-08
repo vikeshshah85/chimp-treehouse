@@ -98,6 +98,9 @@ const PLACES: { id: string; scene: string; pic: EmojiName; label: string; x: num
   { id: 'share', scene: 'share', pic: 'train', label: 'Share', x: 1080, y: 470 },
 ];
 
+/** Where the four places go on the chooser's half when two children play (left half; the right half mirrors it). */
+const GRID: [number, number][] = [[40, 180], [250, 180], [40, 410], [250, 410]];
+
 let welcomed = 0;
 
 /** The treehouse: choose where to play. The sun shows how much playtime is left. */
@@ -130,13 +133,25 @@ export async function hubScene(ctx: Ctx) {
     ctx.root.append(f);
   }
 
-  const places = PLACES.map((pl) => {
+  // Two players take turns to choose the place. All four places sit on the chooser's half of the
+  // screen, and the chooser's chimp wears the turn hat. (The screen cannot tell whose finger it is,
+  // so this is still a rule the children keep; the layout makes it easy to keep.)
+  const turn = players.length === 2 ? (save.chooser ?? 0) % 2 : -1;
+  const places = PLACES.map((pl, k) => {
     const b = h('button', { class: 'place tappable pop-in', 'data-test': `place-${pl.id}` }, h('div', { class: 'pic' }, emoji(pl.pic, 96)), h('div', { class: 'label' }, pl.label));
-    b.style.left = `${pl.x}px`;
-    b.style.top = `${pl.y}px`;
+    const at = turn < 0 ? pl : { x: GRID[k][0] + (turn === 1 ? 814 : 0), y: GRID[k][1] };
+    b.style.left = `${at.x}px`;
+    b.style.top = `${at.y}px`;
     ctx.root.append(b);
     return b;
   });
+  // The places take no taps for the first moment, so a finger that was still tapping in the
+  // last scene (the disco, say) cannot choose by accident. Then they answer straight away.
+  // (The time warning, when there is one, is also heard in full first.)
+  let settled = false;
+  let ready = false;
+  ctx.wait(1200).then(() => (settled = true), () => {});
+  const choice = new Promise<number>((res) => places.forEach((b, idx) => ctx.on(b, () => settled && ready && res(idx))));
 
   const spots = players.length === 1 ? [640] : [520, 760];
   const chimps = players.map((p, i) => makeChimp(ctx, p, spots[i], 770, 150, i === 1));
@@ -147,9 +162,7 @@ export async function hubScene(ctx: Ctx) {
     }),
   );
   void zoneOf;
-  // Two players take turns to choose the place. The driver's hat shows whose turn it is.
-  // (The screen cannot tell whose finger it is, so this is a rule the children keep themselves.)
-  const chooser = players.length === 2 ? chimps[(save.chooser ?? 0) % 2] : null;
+  const chooser = turn < 0 ? null : chimps[turn];
   if (chooser) {
     const hat = emoji('cap', 70, 'hat');
     Object.assign(hat.style, { position: 'absolute', left: '27%', top: '-7%', width: '46%', height: 'auto', zIndex: '3' });
@@ -175,15 +188,17 @@ export async function hubScene(ctx: Ctx) {
     sfx.chime();
     await ctx.say('hub.warn');
   }
+  ready = true;
   if (chooser) {
+    // a tap on a place cuts the hat line short: the places are never dead while somebody talks
     chooser.act('jump', 700);
-    await ctx.say('hub.turn');
+    await Promise.race([ctx.say('hub.turn'), choice]);
   }
   // each place is named aloud while it wiggles, so a child who cannot read can still choose
   const i = await ctx.promptEach(
     firstVisit ? 'hub.welcome' : 'hub.where',
     PLACES.map((pl, k) => ({ line: `hub.${pl.id}`, targets: [places[k]] })),
-    Promise.race(places.map((b, idx) => ctx.tap(b).then(() => idx))),
+    choice,
   );
   leaving = true;
   if (chooser) {

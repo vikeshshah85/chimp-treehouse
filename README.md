@@ -24,6 +24,17 @@ node tools/playtest.mjs duo     # two children together
 node tools/checks.mjs           # grown-ups' corner, two fingers at once, hold-to-hug, dragging
 ```
 
+To play it the way a child who cannot read would, from pictures and the spoken voice only:
+
+```
+node tools/kid.mjs serve                        # leave running
+node tools/kid.mjs anyname new solo --goal=share
+node tools/kid.mjs anyname tap 1165 580 , listen
+node tools/kid.mjs report                       # touch statistics for every run in shots/kid
+```
+
+Each step prints what was said aloud and the path of a picture of the screen, with all writing turned to dots. The full list of commands is at the top of `tools/kid.mjs`.
+
 ## Voices
 
 Lines are spoken by the tablet's own voice until recordings exist. To record them with ElevenLabs, put voice ids in `tools/voices.json`, then:

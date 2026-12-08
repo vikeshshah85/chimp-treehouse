@@ -5,7 +5,7 @@ import { sfx } from '../core/sfx';
 import { lockUntilTomorrow, notePlay, persist, save, session } from '../core/store';
 import { lineText } from '../core/voice';
 import { grownButton } from '../ui/grown';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, sparkles, tapItem } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, nearestTo, owl, sparkles, tapItem } from '../ui/parts';
 import { type Actor, grumbleStep, hugStep, pickStep, stopStep } from '../ui/routine';
 
 function actorsFor(ctx: Ctx) {
@@ -48,11 +48,14 @@ export async function noScene(ctx: Ctx) {
     return b;
   });
   const allEaten = new Promise<void>((res) => {
-    biscuits.forEach((b, i) => {
-      let gone = false;
-      ctx.on(b, async () => {
-        if (gone) return;
-        gone = true;
+    const waiting = new Set(biscuits);
+    biscuits.forEach((el) => {
+      ctx.on(el, async (e) => {
+        // the biscuit nearest the finger is the one that is eaten
+        const b = waiting.has(el) ? nearestTo(e, [...waiting]) : undefined;
+        if (!b) return;
+        waiting.delete(b);
+        const i = biscuits.indexOf(b);
         b.classList.remove('nudge');
         const who = actors[duo ? (i < per ? 0 : 1) : 0];
         const c = centreOf(who.chimp.el);
@@ -67,7 +70,6 @@ export async function noScene(ctx: Ctx) {
     });
   });
   await ctx.prompt('n.intro', biscuits, allEaten);
-  await ctx.say('n.yum', actors[0].chimp);
 
   // more? No.
   actors.forEach((a) => a.chimp.setMood('want'));

@@ -4,7 +4,7 @@ import { glide, type Hug } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, other, session } from '../core/store';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, nearestTo } from '../ui/parts';
 import { type Actor, chooseStep, hugOne, hugStep, stopStep } from '../ui/routine';
 
 const COLOURS = ['#ff6b5e', '#ffb92e', '#58c96b', '#3fb8af', '#9b6bf2', '#ff8cc0'];
@@ -54,14 +54,25 @@ export async function sorryScene(ctx: Ctx) {
     sfx.place();
     if (placedCount === blocks.length) onAllPlaced?.();
   };
+  // The touch areas round loose blocks are generous and overlap, so the block that moves is the
+  // one nearest the finger, not whichever area happened to be on top.
+  const nearest = (e: PointerEvent) => {
+    const el = nearestTo(e, blocks.filter((o) => !o.placed).map((o) => o.el));
+    return blocks.find((o) => o.el === el);
+  };
   blocks.forEach((b) =>
-    ctx.on(b.el, () => {
+    ctx.on(b.el, (e) => {
       if (!building || b.placed) return;
-      void placeBlock(b);
+      void placeBlock(nearest(e) ?? b);
       if (!duo) {
-        // the friend chimp joins in, one block for each of yours
-        const next = blocks.find((o) => !o.placed);
-        if (next) setTimeout(() => ctx.alive && building && (R.chimp.act('nod'), void placeBlock(next)), 550);
+        // the friend chimp joins in, one block for each of yours, taking the one nearest itself
+        setTimeout(() => {
+          if (!ctx.alive || !building) return;
+          const mine = blocks.filter((o) => !o.placed).sort((a, c) => c.el.offsetLeft - a.el.offsetLeft)[0];
+          if (!mine) return;
+          R.chimp.act('nod');
+          void placeBlock(mine);
+        }, 550);
       }
     }),
   );
@@ -133,9 +144,17 @@ export async function sorryScene(ctx: Ctx) {
     // The child whose chimp is sad can hug it straight away, while the other child does Stop.
     // It is an invitation: nothing waits for it, and nobody is nagged.
     let comfort: Hug | null = null;
-    if (B.human) {
+    let comforted = false;
+    const offerComfort = () => {
+      comforted = false;
+      B.chimp.el.classList.remove('settled');
+      B.chimp.setMood('sad');
       comfort = hugOne(ctx, B, 'sorry'); // a calmer face afterwards: soothed, still a little sad
+      comfort.done.then((hugged) => (comforted = hugged), () => {});
       B.chimp.el.classList.add('nudge');
+    };
+    if (B.human) {
+      offerComfort();
       await ctx.say('s.comfort');
     }
     A.chimp.setMood('angry');
@@ -150,6 +169,8 @@ export async function sorryScene(ctx: Ctx) {
         id: 'hide', pic: 'hide', line: 's.c.hide',
         bad: async () => {
           // deliberately dull: the chimp's idea must be less fun to watch than saying sorry
+          // the friend is still sad, so the other child's hug is on offer again while this plays out
+          if (B.human && comforted) offerComfort();
           A.chimp.setMood('scared');
           A.chimp.el.style.transition = 'transform .7s';
           A.chimp.el.style.transform = 'scale(.84)';
@@ -172,7 +193,7 @@ export async function sorryScene(ctx: Ctx) {
 
     const sendTargets: HTMLElement[] = [];
     const heart = await ctx.prompt('s.send', sendTargets, sendHeart(A, B, sendTargets));
-    comfort?.cancel();
+    (comfort as Hug | null)?.cancel();
     B.chimp.el.classList.remove('nudge', 'settled');
     const bc = centreOf(B.chimp.el);
     if (B.human) {

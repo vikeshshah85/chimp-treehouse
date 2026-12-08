@@ -3,7 +3,7 @@ import { glide } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, session } from '../core/store';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, sparkles, tapItem, villager } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, nearestTo, sparkles, tapItem, villager } from '../ui/parts';
 import { type Actor, chooseStep, hugStep, pickStep, stopStep } from '../ui/routine';
 
 /**
@@ -30,7 +30,6 @@ export async function kindScene(ctx: Ctx) {
   // ----- 1. the tortoise has dropped her apples -----
   let v = villager(ctx, 'tortoise', vx, 745);
   sfx.sad();
-  await ctx.say('k.intro');
   await ctx.say('k.tort', v);
   // every chimp would rather play, so every child has a Stop and a Hug to do
   actors.forEach((a) => a.chimp.setMood('want'));
@@ -80,11 +79,13 @@ export async function kindScene(ctx: Ctx) {
     return a;
   });
   const gathered = new Promise<void>((res) => {
-    apples.forEach((a) => {
-      let gone = false;
-      ctx.on(a, async () => {
-        if (gone) return;
-        gone = true;
+    const waiting = new Set(apples);
+    apples.forEach((el) => {
+      ctx.on(el, async (e) => {
+        // the apple nearest the finger is the one that goes in the basket
+        const a = waiting.has(el) ? nearestTo(e, [...waiting]) : undefined;
+        if (!a) return;
+        waiting.delete(a);
         a.classList.remove('nudge');
         a.classList.add('settled');
         sfx.pop();
@@ -149,9 +150,10 @@ export async function kindScene(ctx: Ctx) {
   // ----- 3. the frog is shy about his painting: kind words -----
   v = villager(ctx, 'frog', vx, 745, 270);
   sfx.sad();
+  // the other child chooses this time, so each child has one choice in the scene
   const said = await chooseStep(
     ctx,
-    lead,
+    second,
     [
       { id: 'kw.1', pic: 'picture', line: 'kw.1' },
       { id: 'kw.2', pic: 'thumb', line: 'kw.2' },

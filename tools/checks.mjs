@@ -10,6 +10,12 @@ async function open(fast, setup) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.on('pageerror', (e) => ok('no page errors', false, e.message));
+  // count every recording that is played, so a check can tell when a line was said again
+  await page.addInitScript(() => {
+    window.__plays = [];
+    const Real = window.Audio;
+    window.Audio = function (src) { window.__plays.push(String(src)); return new Real(src); };
+  });
   await page.goto('http://localhost:4173/' + (fast ? '?fast' : ''));
   await page.waitForFunction(() => window.__scene === 'start');
   await page.evaluate((setup) => {
@@ -19,6 +25,7 @@ async function open(fast, setup) {
     g.save.profiles[0].name = names[0]; g.save.profiles[1].name = names[1];
     g.save.profiles.forEach((p) => (p.met = true));
     if (setup.locked) g.save.lockedUntil = Date.now() + 3600_000;
+    if (setup.chooser != null) g.save.chooser = setup.chooser;
     g.persist();
     if (setup.scene) {
       const players = setup.duo ? g.save.profiles : [g.save.profiles[0]];
@@ -170,6 +177,124 @@ const tap = async (t, sel) => { const c = await t.centre(sel); await t.page.touc
   let carriedOn = true;
   await page.waitForSelector('[data-test^="toot-"]', { timeout: 15000 }).catch(() => (carriedOn = false));
   ok('the next turn starts without anybody being made to pass it', carriedOn);
+  await t.close();
+}
+// ---- E. blocks: the block a child touches is the one that moves, first time and when rebuilding ----
+for (const duo of [false, true]) {
+  const t = await open(true, { scene: 'sorry', duo });
+  const { page } = t;
+  let right = 0, wrong = 0, rebuilt = false;
+  for (let i = 0; i < 700 && !rebuilt; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) { for (const id of ['p1', 'p2']) if (await has(`[data-test="chimp-${id}"]`)) await tap(t, `[data-test="chimp-${id}"]`); }
+    else if (await has('[data-test="card-sorry"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-sorry"]');
+    else if (await has('[data-test="heart"]')) await tap(t, '[data-test="heart"]');
+    else if (await has('.block.loose.nudge')) {
+      // touch the lowest loose block near the top of its picture, where another block's touch area overlaps it
+      const pick = await page.evaluate(() => {
+        const ls = [...document.querySelectorAll('.block.loose')].sort((a, b) => b.offsetTop - a.offsetTop);
+        const r = ls[0].getBoundingClientRect();
+        return { col: ls[0].style.background, x: r.left + r.width / 2, y: r.top + r.height * 0.3, left: ls.length, tower: document.querySelectorAll('.block.settled').length };
+      });
+      await page.touchscreen.tap(pick.x, pick.y);
+      await page.waitForTimeout(80);
+      const moved = await page.evaluate((col) => ![...document.querySelectorAll('.block')].find((x) => x.style.background === col).classList.contains('loose'), pick.col);
+      moved ? right++ : wrong++;
+      await page.waitForTimeout(650);
+      if (await has('[data-test="tick"]')) rebuilt = true;
+    } else if (await has('[data-test="tick"]')) rebuilt = true;
+    await page.waitForTimeout(50);
+  }
+  const tower = await page.evaluate(() => [...document.querySelectorAll('.block')].map((b) => [b.offsetLeft, b.offsetTop, b.classList.contains('loose')]));
+  const neat = tower.length === 6 && tower.every((b) => b[0] === 592 && !b[2]) && new Set(tower.map((b) => b[1])).size === 6;
+  ok(`blocks, ${duo ? 'two players' : 'one player'}: the touched block is the one that moves`, wrong === 0 && right >= 6, `(${right} of ${right + wrong})`);
+  ok(`blocks, ${duo ? 'two players' : 'one player'}: the rebuilt tower is whole`, rebuilt && neat);
+  await t.close();
+}
+
+// ---- F. a child who taps once a second still finishes the hug ----
+{
+  const t = await open(false, { scene: 'kind', duo: false });
+  const { page } = t;
+  await page.waitForSelector('[data-test="stop-p1"]', { timeout: 60000 });
+  await page.waitForTimeout(700);
+  await tap(t, '[data-test="stop-p1"]');
+  await page.waitForSelector('.hug-ring', { timeout: 20000 });
+  let taps = 0;
+  while (taps < 12 && (await page.locator('.hug-ring').count())) {
+    await tap(t, '[data-test="chimp-p1"]');
+    taps++;
+    await page.waitForTimeout(1000);
+  }
+  ok('taps one second apart finish the hug within ten taps', taps <= 10 && !(await page.locator('.hug-ring').count()), `(${taps} taps)`);
+  await t.close();
+}
+
+// ---- G. a prompt is not repeated over a child who is busy, but is repeated to one who has stopped ----
+{
+  const t = await open(false, { scene: 'sorry', duo: false });
+  const { page } = t;
+  const said = () => page.evaluate(() => window.__plays.filter((s) => s.includes('s.intro')).length);
+  await page.waitForFunction(() => window.__plays.some((s) => s.includes('s.intro')), null, { timeout: 15000 });
+  const t0 = Date.now();
+  // one touch every three seconds: slower than a busy child, quicker than the eight-second quiet spell
+  for (const at of [3000, 6000]) {
+    await page.waitForTimeout(Math.max(0, at - (Date.now() - t0)));
+    await tap(t, '.block.loose');
+  }
+  await page.waitForTimeout(Math.max(0, 13000 - (Date.now() - t0)));
+  ok('the prompt is not said again while the child is tapping', (await said()) === 1, `(said ${await said()} times in 13 s)`);
+  await page.waitForTimeout(6000);
+  ok('the prompt is said again once the child has stopped', (await said()) === 2, `(said ${await said()} times)`);
+  await t.close();
+}
+
+// ---- H. the treehouse: a short pause before places take taps; two players get them on the chooser's half ----
+{
+  const t = await open(false, { scene: 'hub', duo: false });
+  const { page } = t;
+  await page.waitForSelector('[data-test="place-no"]');
+  await page.waitForTimeout(250);
+  await tap(t, '[data-test="place-no"]');
+  await page.waitForTimeout(700);
+  ok('a tap as the treehouse appears chooses nothing', (await page.evaluate(() => window.__scene)) === 'hub');
+  await page.waitForTimeout(700);
+  await tap(t, '[data-test="place-no"]');
+  let went = true;
+  await page.waitForFunction(() => window.__scene === 'no', null, { timeout: 10000 }).catch(() => (went = false));
+  ok('a moment later the same tap chooses the place', went);
+  await t.close();
+}
+for (const chooser of [0, 1]) {
+  const t = await open(true, { scene: 'hub', duo: true, chooser });
+  const { page } = t;
+  await page.waitForSelector('[data-test="place-share"]');
+  await page.waitForTimeout(700);
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.place')].map((p) => ({ l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, h: p.offsetHeight })));
+  const onHalf = boxes.every((b) => (chooser === 0 ? b.l + b.w <= 640 : b.l >= 640));
+  const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.l + a.w <= b.l || b.l + b.w <= a.l || a.t + a.h <= b.t || b.t + b.h <= a.t));
+  const hat = await page.evaluate((c) => !!document.querySelector(`[data-test="chimp-p${c + 1}"] .hat`), chooser);
+  ok(`two players, ${chooser ? 'right' : 'left'} child's turn: all four places are on their half, apart, and their chimp has the hat`, onHalf && apart && hat && boxes.every((b) => b.w >= 150 && b.h >= 150));
+  if (chooser === 0) await page.screenshot({ path: 'shots/check-hub-duo.png' });
+  await t.close();
+}
+
+// ---- I. after two unhelpful picks, only the helpful card is offered ----
+{
+  const t = await open(true, { scene: 'kind', duo: false });
+  const { page } = t;
+  let picks = 0;
+  for (let i = 0; i < 600 && picks < 2; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('[data-test="card-play"]:not(.dim):not(.chosen)')) { await tap(t, '[data-test="card-play"]:not(.dim):not(.chosen)'); picks++; await page.waitForSelector('[data-test="card-play"].chosen', { timeout: 5000 }).catch(() => {}); await page.waitForFunction(() => !document.querySelector('[data-test="card-play"].chosen'), null, { timeout: 10000 }); }
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    await page.waitForTimeout(50);
+  }
+  await page.waitForSelector('[data-test="card-help"]', { timeout: 15000 });
+  await page.waitForTimeout(300);
+  ok('after two unhelpful picks only the helpful card is offered', picks === 2 && (await page.locator('[data-test="card-play"]').count()) === 0 && (await page.locator('[data-test="card-help"]').count()) === 1);
   await t.close();
 }
 await browser.close();

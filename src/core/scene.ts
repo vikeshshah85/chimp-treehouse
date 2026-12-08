@@ -49,6 +49,13 @@ export class Ctx {
     });
   }
 
+  /** When the child last touched something they had been asked to touch. */
+  private touched = 0;
+  /** The child is busy doing what was asked: a prompt will not repeat over them. */
+  poke() {
+    this.touched = performance.now();
+  }
+
   /** Speak a line and wait for it to finish. */
   async say(id: string, by?: Talker): Promise<void> {
     this.check();
@@ -150,13 +157,25 @@ export class Ctx {
       targets.forEach((t) => t.classList.remove('nudge'));
     };
     action.then(stop, stop);
+    // Every touch on a target starts the quiet spell again, so the line is only repeated to a
+    // child who has stopped, never over one who is busy doing it.
+    const note = (e: Event) => {
+      const at = e.target as Node;
+      if (targets.some((t) => t === at || t.contains(at))) this.poke();
+    };
+    this.root.addEventListener('pointerdown', note, true);
     const nag = async () => {
       try {
         // quiet: the child has just heard this, so wiggle first and only speak if they are stuck
         if (!quiet) await this.say(id, by);
         while (!finished && this.alive) {
           targets.forEach((t) => t.isConnected && !t.classList.contains('settled') && t.classList.add('nudge'));
-          await this.wait(FAST ? 400 : 8000, true);
+          this.poke();
+          for (;;) {
+            const left = this.touched + (FAST ? 400 : 8000) - performance.now();
+            if (left <= 0 || finished || !this.alive) break;
+            await this.wait(left, true);
+          }
           if (finished || !this.alive) break;
           await this.say(id, by);
         }
@@ -168,6 +187,7 @@ export class Ctx {
     try {
       return await action;
     } finally {
+      this.root.removeEventListener('pointerdown', note, true);
       hush();
     }
   }
