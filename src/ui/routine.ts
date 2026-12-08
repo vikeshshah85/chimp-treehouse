@@ -19,6 +19,21 @@ export interface Actor {
 }
 
 /**
+ * With two children, show which child an instruction is for: their name tag glows and wiggles
+ * for as long as it is theirs. (Nothing shows when it is for both, or when one child plays alone.)
+ */
+export async function forOne<T>(ctx: Ctx, who: Actor | Actor[], fn: () => Promise<T>): Promise<T> {
+  const humans = (Array.isArray(who) ? who : [who]).filter((a) => a.human);
+  const tag = session.players.length === 2 && humans.length === 1 ? ctx.root.querySelector(`.banner[data-p="${humans[0].p.id}"]`) : null;
+  tag?.classList.add('choosing');
+  try {
+    return await fn();
+  } finally {
+    tag?.classList.remove('choosing');
+  }
+}
+
+/**
  * STOP. A big hand appears for each child; they tap it (or shout, if the microphone is on).
  */
 export async function stopStep(ctx: Ctx, actors: Actor[], line = 'r.stop') {
@@ -50,7 +65,7 @@ export async function stopStep(ctx: Ctx, actors: Actor[], line = 'r.stop') {
     }),
   );
   const stopListening = onShout(ctx, () => hands.forEach((hd) => hd.dispatchEvent(new PointerEvent('pointerdown'))));
-  await ctx.prompt(line, hands, all);
+  await forOne(ctx, actors, () => ctx.prompt(line, hands, all));
   stopListening();
   // chimps without a child (the friend in one-player games) stop too
   actors.filter((a) => !a.human).forEach((a) => a.chimp.el.classList.add('frozen'));
@@ -101,7 +116,7 @@ export function hugOne(ctx: Ctx, a: Actor, after: Mood): Hug {
 export async function hugStep(ctx: Ctx, actors: Actor[], line = 'r.hug', after: Mood = 'calm') {
   const humans = actors.filter((a) => a.human);
   const hugs = humans.map((a) => hugOne(ctx, a, after));
-  await ctx.prompt(line, humans.map((a) => a.chimp.el), Promise.all(hugs.map((h) => h.done)));
+  await forOne(ctx, actors, () => ctx.prompt(line, humans.map((a) => a.chimp.el), Promise.all(hugs.map((h) => h.done))));
   actors.forEach((a) => a.chimp.el.classList.remove('frozen', 'settled'));
   await ctx.wait(400);
 }
@@ -151,7 +166,8 @@ export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line
     sfx.pop();
     cards.forEach((c) => c.classList.add('dim', 'settled'));
     map.get(picked.id)!.classList.remove('dim');
-    map.get(picked.id)!.classList.add('chosen');
+    // only a helpful choice gets the green "yes" look; the chimp's idea is just marked as tried
+    map.get(picked.id)!.classList.add(picked.bad ? 'tried' : 'chosen');
     await ctx.say(picked.line, talkerFor(picked.line, actor));
     await ctx.wait(300);
     row.remove();

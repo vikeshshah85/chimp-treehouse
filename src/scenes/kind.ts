@@ -150,18 +150,19 @@ export async function kindScene(ctx: Ctx) {
   // ----- 3. the frog is shy about his painting: kind words -----
   v = villager(ctx, 'frog', vx, 745, 270);
   sfx.sad();
-  // the other child chooses this time, so each child has one choice in the scene
-  const said = await chooseStep(
-    ctx,
-    second,
-    [
-      { id: 'kw.1', pic: 'picture', line: 'kw.1' },
-      { id: 'kw.2', pic: 'thumb', line: 'kw.2' },
-      { id: 'kw.3', pic: 'cuddle', line: 'kw.3' },
-    ],
-    'k.frog.see',
-  );
-  void said;
+  const words = [
+    { id: 'kw.1', pic: 'picture' as const, line: 'kw.1' },
+    { id: 'kw.2', pic: 'thumb' as const, line: 'kw.2' },
+    { id: 'kw.3', pic: 'cuddle' as const, line: 'kw.3' },
+  ];
+  if (duo) {
+    // both children choose at the same time, each on their own side, so nobody sits and waits
+    const picks = await pickStep(ctx, actors, words, 'k.frog.see', 170, false);
+    for (let i = 0; i < actors.length; i++) {
+      await ctx.say(picks[i], actors[i].chimp);
+      await ctx.wait(200);
+    }
+  } else await chooseStep(ctx, second, words, 'k.frog.see');
   v.cheer();
   sfx.yay();
   hearts(ctx.root, vx, 500, 7);

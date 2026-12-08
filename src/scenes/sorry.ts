@@ -5,7 +5,7 @@ import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, other, session } from '../core/store';
 import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, nearestTo } from '../ui/parts';
-import { type Actor, chooseStep, hugOne, hugStep, stopStep } from '../ui/routine';
+import { type Actor, chooseStep, forOne, hugOne, hugStep, stopStep } from '../ui/routine';
 
 const COLOURS = ['#ff6b5e', '#ffb92e', '#58c96b', '#3fb8af', '#9b6bf2', '#ff8cc0'];
 const LOOSE: [number, number][] = [[378, 690], [484, 690], [430, 628], [706, 690], [812, 690], [760, 628]];
@@ -155,7 +155,7 @@ export async function sorryScene(ctx: Ctx) {
     };
     if (B.human) {
       offerComfort();
-      await ctx.say('s.comfort');
+      await forOne(ctx, B, () => ctx.say('s.comfort'));
     }
     A.chimp.setMood('angry');
     await ctx.say('s.notme', A.chimp);
@@ -188,18 +188,20 @@ export async function sorryScene(ctx: Ctx) {
     // the child hears the words first, then has time to say them
     A.chimp.setMood('sorry');
     await ctx.say('s.sorry', A.chimp);
-    await ctx.say('s.say');
-    await ctx.wait(3000);
+    await forOne(ctx, A, async () => {
+      await ctx.say('s.say');
+      await ctx.wait(3000);
+    });
 
     const sendTargets: HTMLElement[] = [];
-    const heart = await ctx.prompt('s.send', sendTargets, sendHeart(A, B, sendTargets));
+    const heart = await forOne(ctx, A, () => ctx.prompt('s.send', sendTargets, sendHeart(A, B, sendTargets)));
     (comfort as Hug | null)?.cancel();
     B.chimp.el.classList.remove('nudge', 'settled');
     const bc = centreOf(B.chimp.el);
     if (B.human) {
       // The hurt child is never made to forgive: one line, a few seconds, then on we go.
       ctx.tell('s.accept.ask');
-      const tapped = await Promise.race([ctx.tap(heart).then(() => true), ctx.wait(6000).then(() => false)]);
+      const tapped = await forOne(ctx, B, () => Promise.race([ctx.tap(heart).then(() => true), ctx.wait(6000).then(() => false)]));
       if (tapped) {
         sfx.heart();
         hearts(ctx.root, bc.x, bc.y - 90, 3);

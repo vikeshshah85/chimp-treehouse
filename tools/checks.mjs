@@ -284,17 +284,31 @@ for (const chooser of [0, 1]) {
 {
   const t = await open(true, { scene: 'kind', duo: false });
   const { page } = t;
-  let picks = 0;
-  for (let i = 0; i < 600 && picks < 2; i++) {
+  // watch the cards from inside the page: in fast mode a picked card is on screen for only a moment
+  await page.evaluate(() => {
+    window.__tried = 0;
+    window.__green = 0;
+    new MutationObserver((ms) => ms.forEach((m) => {
+      const el = m.target;
+      if (el.dataset?.test !== 'card-play' || el.__seen) return;
+      if (el.classList.contains('tried')) { el.__seen = true; window.__tried++; }
+      if (el.classList.contains('chosen')) { el.__seen = true; window.__green++; }
+    })).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+  });
+  const tried = () => page.evaluate(() => window.__tried + window.__green);
+  for (let i = 0; i < 900 && (await tried()) < 2; i++) {
     const has = async (s) => (await page.locator(s).count()) > 0;
     if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
-    else if (await has('[data-test="card-play"]:not(.dim):not(.chosen)')) { await tap(t, '[data-test="card-play"]:not(.dim):not(.chosen)'); picks++; await page.waitForSelector('[data-test="card-play"].chosen', { timeout: 5000 }).catch(() => {}); await page.waitForFunction(() => !document.querySelector('[data-test="card-play"].chosen'), null, { timeout: 10000 }); }
+    else if (await has('[data-test="card-play"]:not(.dim):not(.tried)')) await tap(t, '[data-test="card-play"]:not(.dim):not(.tried)').catch(() => {});
     else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
     await page.waitForTimeout(50);
   }
-  await page.waitForSelector('[data-test="card-help"]', { timeout: 15000 });
+  let offered = true;
+  await page.waitForFunction(() => document.querySelector('[data-test="card-help"]:not(.dim)') && !document.querySelector('.card.tried'), null, { timeout: 15000 }).catch(() => (offered = false));
   await page.waitForTimeout(300);
-  ok('after two unhelpful picks only the helpful card is offered', picks === 2 && (await page.locator('[data-test="card-play"]').count()) === 0 && (await page.locator('[data-test="card-help"]').count()) === 1);
+  const seen = await page.evaluate(() => ({ tried: window.__tried, green: window.__green }));
+  ok('an unhelpful pick is not shown with the green "yes" look', seen.tried === 2 && seen.green === 0, `(${JSON.stringify(seen)})`);
+  ok('after two unhelpful picks only the helpful card is offered', offered && (await page.locator('[data-test="card-play"]').count()) === 0 && (await page.locator('[data-test="card-help"]').count()) === 1);
   await t.close();
 }
 // ---- J. the train scene: a tap on the train itself drives it ----

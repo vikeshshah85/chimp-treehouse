@@ -6,7 +6,7 @@ import { sfx } from '../core/sfx';
 import { notePlay, other, session } from '../core/store';
 import { FAST } from '../core/voice';
 import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, puff, sparkles, stand, tapItem, villager } from '../ui/parts';
-import { type Actor, chooseStep, hugOne, hugStep, stopStep } from '../ui/routine';
+import { type Actor, chooseStep, forOne, hugOne, hugStep, stopStep } from '../ui/routine';
 
 /* ---------- the loop of track ---------- */
 const CX = 640;
@@ -282,9 +282,9 @@ export async function shareScene(ctx: Ctx) {
     if (tappers.length) {
       if (watching.length) {
         waiting.forEach((el) => el.classList.add('nudge'));
-        await ctx.say('sh.cheer');
+        await forOne(ctx, watching, () => ctx.say('sh.cheer'));
       }
-      await ctx.prompt(line, [...buttons, ...waiting], finished);
+      await forOne(ctx, tappers, () => ctx.prompt(line, [...buttons, ...waiting], finished));
     } else {
       const auto = (async () => {
         for (let i = 0; i < 4; i++) {
@@ -318,14 +318,16 @@ export async function shareScene(ctx: Ctx) {
     token.style.zIndex = '25';
     ctx.root.append(token);
     if (from.human) {
-      const how = await ctx.prompt(
-        'sh.give',
-        [token],
-        Promise.race([
-          ctx.tap(token).then(() => 'child'),
-          ctx.tap(from.chimp.el).then(() => 'child'),
-          ctx.wait(FAST ? 5000 : 17000, true).then(() => 'owl'),
-        ]),
+      const how = await forOne(ctx, from, () =>
+        ctx.prompt(
+          'sh.give',
+          [token],
+          Promise.race([
+            ctx.tap(token).then(() => 'child'),
+            ctx.tap(from.chimp.el).then(() => 'child'),
+            ctx.wait(FAST ? 5000 : 17000, true).then(() => 'owl'),
+          ]),
+        ),
       );
       if (how === 'owl') await ctx.say('sh.owl.help', nana);
     } else await ctx.wait(700);
@@ -339,8 +341,10 @@ export async function shareScene(ctx: Ctx) {
     await ctx.say('sh.yours', from.chimp);
     if (from.human) {
       // the child has just heard the words; now there is time to say them
-      await ctx.say('sh.say2');
-      await ctx.wait(3000);
+      await forOne(ctx, from, async () => {
+        await ctx.say('sh.say2');
+        await ctx.wait(3000);
+      });
     }
   };
 
@@ -348,9 +352,18 @@ export async function shareScene(ctx: Ctx) {
   sfx.toot();
   void roll(0, 1300).catch(() => {});
   await ctx.say('sh.intro');
-  // the hat shows whose turn it is; the story no longer stops for the owl to say so
-  wear(friend.chimp.el);
+  // The hat shows whose turn it is. Nana Owl hands it over where everybody can see,
+  // so nobody has to be told in words which chimp was first.
+  const gift = emoji('cap', 84, 'abs pop-in');
+  Object.assign(gift.style, { left: `${CX - 42}px`, top: '158px', zIndex: '25' });
+  ctx.root.append(gift);
   sfx.pop();
+  await ctx.wait(450);
+  const head = headOf(friend.chimp.el);
+  await moveTo(gift, head.x, head.y, 750, 'ease-in-out');
+  gift.remove();
+  wear(friend.chimp.el);
+  sfx.chime();
   friend.chimp.setMood('joy');
   friend.chimp.act('jump', 600);
   await ctx.wait(600);
@@ -381,7 +394,7 @@ export async function shareScene(ctx: Ctx) {
   };
   if (friend.human) {
     offerComfort();
-    await ctx.say('s.comfort');
+    await forOne(ctx, friend, () => ctx.say('s.comfort'));
   }
 
   await stopStep(ctx, [lead]);
@@ -409,8 +422,10 @@ export async function shareScene(ctx: Ctx) {
   // the child hears the words first, then has time to say them
   lead.chimp.setMood('happy');
   await ctx.say('sh.first', lead.chimp);
-  await ctx.say('sh.say');
-  await ctx.wait(3000);
+  await forOne(ctx, lead, async () => {
+    await ctx.say('sh.say');
+    await ctx.wait(3000);
+  });
   (comfort as Hug | null)?.cancel();
   friend.chimp.el.classList.remove('nudge', 'settled');
   friend.chimp.setMood('joy');

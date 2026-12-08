@@ -220,6 +220,7 @@ body.portrait #rotate { display: flex; }
 }
 .card.small { width: 176px; min-height: 190px; font-size: 23px; border-radius: 28px; padding: 14px 8px 10px; }
 .card.chosen { border-color: #58c96b; background: #eafbe9; transform: scale(1.08); transition: transform .25s; }
+.card.tried { border-color: #d9cdb4; background: #fbf6ea; transform: scale(1.03); transition: transform .25s; }
 .card.dim { opacity: .35; transition: opacity .3s; }
 .card:active { transform: translateY(5px); }
 
