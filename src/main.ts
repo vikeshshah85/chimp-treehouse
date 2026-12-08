@@ -13,6 +13,7 @@ import { checkinScene, hubScene } from './scenes/hub';
 import { kindScene } from './scenes/kind';
 import { meetScene } from './scenes/meet';
 import { endingScene, noScene } from './scenes/no';
+import { shareScene } from './scenes/share';
 import { sorryScene } from './scenes/sorry';
 import { startScene, whoScene } from './scenes/start';
 
@@ -24,6 +25,7 @@ register('hub', hubScene);
 register('sorry', sorryScene);
 register('kind', kindScene);
 register('no', noScene);
+register('share', shareScene);
 register('ending', endingScene);
 register('disco', discoScene);
 register('grownups', grownupsScene);
@@ -31,6 +33,10 @@ register('gallery', galleryScene);
 register('icon', iconScene);
 
 mountStage(document.getElementById('app')!);
+// A pop-in plays once. Without this it would play again every time a wiggle ends, and a card
+// that has just been read aloud would shrink to nothing for a moment, where a tap misses it.
+for (const type of ['animationend', 'animationcancel'] as const)
+  document.addEventListener(type, (e) => e.animationName === 'popin' && (e.target as Element).classList?.remove('pop-in'));
 watchForUpdates(() => sceneName() === 'start');
 // Hooks used by the automated play-through.
 (window as any).__game = { save, session, go, persist };

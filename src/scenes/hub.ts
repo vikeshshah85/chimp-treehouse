@@ -76,7 +76,7 @@ export async function checkinScene(ctx: Ctx) {
       chimps[i].setMood('joy');
       sparkles(ctx.root, cols[i] + 130, 560, 7);
       sfx.sparkle();
-      const known = ['sorry', 'kind', 'no'].includes(s.habit) ? s.habit : 'other';
+      const known = ['sorry', 'kind', 'no', 'share'].includes(s.habit) ? s.habit : 'other';
       await ctx.say(`spot.${known}`);
       if (s.clip) {
         const blob = await getBlob(s.clip);
@@ -92,9 +92,10 @@ export async function checkinScene(ctx: Ctx) {
 }
 
 const PLACES: { id: string; scene: string; pic: EmojiName; label: string; x: number; y: number }[] = [
-  { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry', x: 150, y: 470 },
-  { id: 'kind', scene: 'kind', pic: 'heart', label: 'Kind', x: 540, y: 500 },
-  { id: 'no', scene: 'no', pic: 'biscuit', label: 'No', x: 930, y: 470 },
+  { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry', x: 24, y: 470 },
+  { id: 'kind', scene: 'kind', pic: 'heart', label: 'Kind', x: 212, y: 500 },
+  { id: 'no', scene: 'no', pic: 'biscuit', label: 'No', x: 892, y: 500 },
+  { id: 'share', scene: 'share', pic: 'train', label: 'Share', x: 1080, y: 470 },
 ];
 
 let welcomed = 0;
@@ -137,7 +138,7 @@ export async function hubScene(ctx: Ctx) {
     return b;
   });
 
-  const spots = players.length === 1 ? [430] : [430, 830];
+  const spots = players.length === 1 ? [640] : [520, 760];
   const chimps = players.map((p, i) => makeChimp(ctx, p, spots[i], 770, 150, i === 1));
   chimps.forEach((c, i) =>
     ctx.on(c.el, () => {
@@ -146,6 +147,14 @@ export async function hubScene(ctx: Ctx) {
     }),
   );
   void zoneOf;
+  // Two players take turns to choose the place. The driver's hat shows whose turn it is.
+  // (The screen cannot tell whose finger it is, so this is a rule the children keep themselves.)
+  const chooser = players.length === 2 ? chimps[(save.chooser ?? 0) % 2] : null;
+  if (chooser) {
+    const hat = emoji('cap', 70, 'hat');
+    Object.assign(hat.style, { position: 'absolute', left: '27%', top: '-7%', width: '46%', height: 'auto', zIndex: '3' });
+    chooser.el.append(hat);
+  }
 
   let leaving = false;
   const timer = window.setInterval(() => {
@@ -166,6 +175,10 @@ export async function hubScene(ctx: Ctx) {
     sfx.chime();
     await ctx.say('hub.warn');
   }
+  if (chooser) {
+    chooser.act('jump', 700);
+    await ctx.say('hub.turn');
+  }
   // each place is named aloud while it wiggles, so a child who cannot read can still choose
   const i = await ctx.promptEach(
     firstVisit ? 'hub.welcome' : 'hub.where',
@@ -173,6 +186,10 @@ export async function hubScene(ctx: Ctx) {
     Promise.race(places.map((b, idx) => ctx.tap(b).then(() => idx))),
   );
   leaving = true;
+  if (chooser) {
+    save.chooser = (save.chooser ?? 0) + 1;
+    persist();
+  }
   sfx.pop();
   places.forEach((b, idx) => idx !== i && b.classList.add('fade-out'));
   chimps.forEach((c) => c.setMood('joy'));

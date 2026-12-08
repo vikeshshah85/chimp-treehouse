@@ -1,4 +1,4 @@
-import { emoji, type EmojiName } from '../art/emoji';
+import { art, emoji, type EmojiName } from '../art/emoji';
 import { Chimp } from '../chars/chimp';
 import { kidFace, KidPuppet } from '../chars/kid';
 import { h, rand, svg } from '../core/dom';
@@ -95,12 +95,12 @@ export function sparkles(root: HTMLElement, x: number, y: number, n = 5) {
     setTimeout(() => e.remove(), 1600);
   }
 }
-export function puff(root: HTMLElement, x: number, y: number, text = 'Grr!') {
+export function puff(root: HTMLElement, x: number, y: number, text = 'Grr!', colour = '#e8483f') {
   const e = h('div', { class: 'cloud' }, text);
   e.style.left = `${x + rand(-60, 20)}px`;
   e.style.top = `${y}px`;
   e.style.fontWeight = '700';
-  e.style.color = '#e8483f';
+  e.style.color = colour;
   e.style.textShadow = '0 3px 0 #fff, 0 -3px 0 #fff, 3px 0 0 #fff, -3px 0 0 #fff';
   root.append(e);
   setTimeout(() => e.remove(), 1100);
@@ -197,4 +197,37 @@ export function makeChimp(ctx: Ctx, p: Profile, cx: number, footY = 745, size = 
   ctx.root.append(c.el);
   ctx.onEnd(() => c.destroy());
   return c;
+}
+
+/** A villager with a sad picture and a happy picture. */
+export function villager(ctx: Ctx, name: string, cx: number, footY: number, size = 300) {
+  const el = h('div', { class: 'abs bob' });
+  Object.assign(el.style, { left: `${cx - size / 2}px`, top: `${footY - size}px`, width: `${size}px`, height: `${size}px`, zIndex: '3', transition: 'opacity .4s' });
+  const sad = art(`${name}-sad.webp`);
+  const happy = art(`${name}-happy.webp`);
+  [sad, happy].forEach((i) => Object.assign(i.style, { inset: '0', width: '100%', height: '100%', objectFit: 'contain', transition: 'opacity .4s' }));
+  happy.style.opacity = '0';
+  el.append(sad, happy);
+  ctx.root.append(el);
+  return {
+    el,
+    cheer() {
+      happy.style.opacity = '1';
+      sad.style.opacity = '0';
+    },
+    talk(_on: boolean) {},
+    async leave() {
+      el.style.opacity = '0';
+      await ctx.wait(450);
+      el.remove();
+    },
+  };
+}
+
+/** Nana Owl, who keeps the treehouse. */
+export function owl(ctx: Ctx, cx: number, footY: number, size = 300) {
+  const el = art('owl.webp', 'bob pop-in');
+  Object.assign(el.style, { left: `${cx - size / 2}px`, top: `${footY - size}px`, width: `${size}px`, height: `${size}px`, objectFit: 'contain', zIndex: '2' });
+  ctx.root.append(el);
+  return { el, talk(_on: boolean) {} };
 }

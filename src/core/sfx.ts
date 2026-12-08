@@ -89,6 +89,18 @@ export const sfx = {
   calm: (p: number) => tone({ f: 260 + p * 260, d: 0.25, v: 0.1 }),
   munch: () => [0, 1, 2].forEach((i) => noise(0.07, 0.2, 1800, i * 0.13, 'highpass')),
   snore: () => tone({ f: 90, to: 70, d: 0.8, type: 'sawtooth', v: 0.05 }),
+  // a soft two-note whistle, a little different each time so it does not grate
+  toot: () => {
+    const f = 620 + Math.random() * 50;
+    tone({ f, d: 0.26, type: 'triangle', v: 0.2, a: 0.03 });
+    tone({ f: f * 1.26, d: 0.26, type: 'sine', v: 0.14, a: 0.03 });
+  },
+  chuff: () => [0, 1, 2, 3].forEach((i) => noise(0.11, 0.1, 700, i * 0.19, 'bandpass')),
+  cheer: () => {
+    const s = Math.floor(Math.random() * 3) * 2;
+    tone({ f: N(7 + s), d: 0.12, type: 'triangle', v: 0.18 });
+    tone({ f: N(12 + s), d: 0.2, type: 'triangle', v: 0.18, at: 0.1 });
+  },
   sparkle: () => [19, 24, 28, 31].forEach((s, i) => tone({ f: N(s), d: 0.25, v: 0.1, at: i * 0.06 })),
 };
 

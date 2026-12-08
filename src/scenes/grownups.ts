@@ -7,7 +7,7 @@ import { BUILD } from '../core/update';
 
 const FEEL: Record<string, string> = { happy: 'Happy', sad: 'Sad', cross: 'Cross', worried: 'Worried', excited: 'Excited', tired: 'Tired' };
 const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a hug', hug: 'Have a hug', help: 'Help a grown-up' };
-const HABIT: Record<string, string> = { sorry: 'Said sorry', kind: 'Was kind', no: 'Accepted "no"', other: 'Looked after their chimp' };
+const HABIT: Record<string, string> = { sorry: 'Said sorry', kind: 'Was kind', no: 'Accepted "no"', share: 'Shared or took turns', other: 'Looked after their chimp' };
 const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** The grown-ups' corner: set-up, play time, "I spotted...", feelings log and the words to use at home. */
@@ -138,9 +138,12 @@ export async function grownupsScene(ctx: Ctx) {
         h('tr', null, h('td', null, 'The chimp has taken over'), h('td', null, '“Stop. Does your chimp need a hug?” then “Now you choose.”')),
         h('tr', null, h('td', null, 'They have upset someone'), h('td', null, '“Stop. Sorry. Put it right.”')),
         h('tr', null, h('td', null, 'Someone needs help'), h('td', null, '“Look. Ask: can I help? Then help.”')),
+        h('tr', null, h('td', null, 'Two want the same thing'), h('td', null, '“Who was here first? You go first, then me.” And when a go is done: “Your turn!”')),
         h('tr', null, h('td', null, 'You have said no'), h('td', null, '“A little grumble… now stop. No means no. What’s your new plan?”')),
       ),
       h('p', null, 'Three things that help: talk about your own chimp (“my chimp got cross in the traffic”); never let the chimp be an excuse (“it’s your chimp, so it’s yours to look after”); and keep the tablet out of real meltdowns. Use a real hug then, and the game later.'),
+
+      h('p', null, 'For taking turns, two things from the game work at home: a turn hat (any hat: whoever wears it has the turn, and passes it on when their go is done) and a sand timer, so the wait can be seen. When two play together, the hat in the treehouse shows whose turn it is to choose the place. Other children will not always share back; that is a moment for Stop, Hug, Choose too.'),
 
       h('h2', null, '5. How their chimps have been feeling'),
       h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '60px' } }, ...save.profiles.map(feelTable)),

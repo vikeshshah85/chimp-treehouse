@@ -1,19 +1,12 @@
-import { art, backdrop, emoji, type EmojiName } from '../art/emoji';
+import { backdrop, emoji, type EmojiName } from '../art/emoji';
 import { h } from '../core/dom';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { lockUntilTomorrow, notePlay, persist, save, session } from '../core/store';
 import { lineText } from '../core/voice';
 import { grownButton } from '../ui/grown';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, sparkles, tapItem } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, sparkles, tapItem } from '../ui/parts';
 import { type Actor, grumbleStep, hugStep, pickStep, stopStep } from '../ui/routine';
-
-function owl(ctx: Ctx, cx: number, footY: number, size = 300) {
-  const el = art('owl.webp', 'bob pop-in');
-  Object.assign(el.style, { left: `${cx - size / 2}px`, top: `${footY - size}px`, width: `${size}px`, height: `${size}px`, objectFit: 'contain', zIndex: '2' });
-  ctx.root.append(el);
-  return { el, talk(_on: boolean) {} };
-}
 
 function actorsFor(ctx: Ctx) {
   const players = session.players;

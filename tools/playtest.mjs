@@ -86,7 +86,7 @@ async function act(prefer = []) {
     const prev = sizes.get(key);
     if (!prev || t.w * t.h < prev.w * prev.h) sizes.set(key, { w: t.w, h: t.h });
   }
-  if (/card-(hide|play)/.test(String(t.what))) wrongTapped.add(lastScene);
+  if (/card-(hide|play|push)/.test(String(t.what))) wrongTapped.add(lastScene);
   await page.touchscreen.tap(t.x, t.y);
   return true;
 }
@@ -129,11 +129,11 @@ try {
   await playUntil(['checkin'], (n) => (n % 3 === 2 ? ['[data-test^="tick-"]'] : ['[data-test^="kid-"].nudge', n % 3 ? '[data-test^="fur-"],[data-test^="cos-"],[data-test^="name-"]' : '[data-test$="-4"],[data-test$="-dj"],[data-test$="-3"]']));
   await playUntil(['hub'], ['[data-test^="feel-"]:not(.dim):not(.chosen)']);
   const fresh = ':not(.dim):not(.chosen)';
-  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`];
-  const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`];
+  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`, `[data-test="card-wait"]${fresh}`];
+  const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`, `[data-test="card-push"]${fresh}`];
   // with --bad, pick the chimp's unhelpful idea once in each scene, then the helpful one
-  const common = () => ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen)'];
-  for (const place of ['sorry', 'kind', 'no']) {
+  const common = () => ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', '[data-test="hat"]', '[data-test^="toot-"]', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen)'];
+  for (const place of ['sorry', 'kind', 'no', 'share']) {
     await playUntil([place], [`[data-test="place-${place}"]`]);
     await playUntil(['disco'], common, `-${place}`);
     await page.waitForFunction(() => window.__scene === 'hub');

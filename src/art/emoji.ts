@@ -32,16 +32,20 @@ import cook from '@twemoji/svg/1f373.svg?url';
 import family from '@twemoji/svg/1f46a.svg?url';
 import music from '@twemoji/svg/1f3b5.svg?url';
 import thumb from '@twemoji/svg/1f44d.svg?url';
+import train from '@twemoji/svg/1f682.svg?url';
+import hourglass from '@twemoji/svg/23f3.svg?url';
+import cap from '@twemoji/svg/1f9e2.svg?url';
 import { h } from '../core/dom';
 
 export const EMOJI = {
   happy, sad, cross, worried, excited, tired, apple, basket, ball, paint, biscuit, heart, picture, book, bricks,
   crayon, tree, cuddle, hide, run, hand, lock, tick, star, slide, lamp, moon, flower, teddy, cook, family, music, thumb,
+  train, hourglass, cap,
 } as const;
 export type EmojiName = keyof typeof EMOJI;
 
 export function emoji(name: EmojiName, size = 96, cls = ''): HTMLImageElement {
-  const img = h('img', { src: EMOJI[name], class: `emoji ${cls}`, draggable: 'false', alt: '' });
+  const img = h('img', { src: EMOJI[name], class: `emoji e-${name} ${cls}`, draggable: 'false', alt: '' });
   img.style.width = `${size}px`;
   img.style.height = `${size}px`;
   return img;

@@ -1,36 +1,10 @@
-import { art, backdrop, emoji } from '../art/emoji';
-import { h } from '../core/dom';
+import { backdrop, emoji } from '../art/emoji';
 import { glide } from '../core/input';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { notePlay, session } from '../core/store';
-import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, sparkles, tapItem } from '../ui/parts';
+import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, sparkles, tapItem, villager } from '../ui/parts';
 import { type Actor, chooseStep, hugStep, pickStep, stopStep } from '../ui/routine';
-
-/** A villager with a sad picture and a happy picture. */
-function villager(ctx: Ctx, name: string, cx: number, footY: number, size = 300) {
-  const el = h('div', { class: 'abs bob' });
-  Object.assign(el.style, { left: `${cx - size / 2}px`, top: `${footY - size}px`, width: `${size}px`, height: `${size}px`, zIndex: '3', transition: 'opacity .4s' });
-  const sad = art(`${name}-sad.webp`);
-  const happy = art(`${name}-happy.webp`);
-  [sad, happy].forEach((i) => Object.assign(i.style, { inset: '0', width: '100%', height: '100%', objectFit: 'contain', transition: 'opacity .4s' }));
-  happy.style.opacity = '0';
-  el.append(sad, happy);
-  ctx.root.append(el);
-  return {
-    el,
-    cheer() {
-      happy.style.opacity = '1';
-      sad.style.opacity = '0';
-    },
-    talk(_on: boolean) {},
-    async leave() {
-      el.style.opacity = '0';
-      await ctx.wait(450);
-      el.remove();
-    },
-  };
-}
 
 /**
  * Habit 3, being kind. Notice who needs help, ask "Can I help?", then help.

@@ -144,4 +144,32 @@ const tap = async (t, sel) => { const c = await t.centre(sel); await t.page.touc
   void far;
   await t.close();
 }
+// ---- D. sharing: if nobody passes the hat, Nana Owl does, and the game carries on ----
+{
+  const t = await open(true, { scene: 'share', duo: true });
+  const { page } = t;
+  for (let i = 0; i < 600; i++) {
+    if (await page.locator('[data-test="hat"]').count()) break;
+    const sel = ['[data-test^="stop-"]:not(.hit)', '.hug-ring', '[data-test="card-wait"]:not(.dim)', '[data-test^="toot-"]'];
+    for (const s of sel) {
+      if (await page.locator(s).count()) {
+        if (s === '.hug-ring') { for (const id of ['p1', 'p2']) await tap(t, `[data-test="chimp-${id}"]`); }
+        else await tap(t, s);
+        break;
+      }
+    }
+    await page.waitForTimeout(50);
+  }
+  ok('the hat is offered when the ride is over', await page.locator('[data-test="hat"]').count() === 1);
+  const box = await page.locator('[data-test="hat"]').evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+  ok('the hat is big enough to tap', box[0] >= 120 && box[1] >= 120, `(${box.join('x')})`);
+  // nobody touches anything
+  let passed = true;
+  await page.waitForFunction(() => !document.querySelector('[data-test="hat"]'), null, { timeout: 12000 }).catch(() => (passed = false));
+  ok('Nana Owl passes the hat if nobody does', passed);
+  let carriedOn = true;
+  await page.waitForSelector('[data-test^="toot-"]', { timeout: 15000 }).catch(() => (carriedOn = false));
+  ok('the next turn starts without anybody being made to pass it', carriedOn);
+  await t.close();
+}
 await browser.close();

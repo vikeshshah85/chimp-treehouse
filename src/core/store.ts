@@ -26,6 +26,8 @@ export interface Save {
   settings: { minutes: number; lock: boolean; mic: boolean; music: boolean };
   lockedUntil: number;
   sessions: { t: number; who: PlayerId[]; mins: number }[];
+  /** how many times two players have chosen a place together: they take turns to choose */
+  chooser?: number;
 }
 
 const KEY = 'chimp-treehouse-v1';
