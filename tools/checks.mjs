@@ -297,4 +297,26 @@ for (const chooser of [0, 1]) {
   ok('after two unhelpful picks only the helpful card is offered', picks === 2 && (await page.locator('[data-test="card-play"]').count()) === 0 && (await page.locator('[data-test="card-help"]').count()) === 1);
   await t.close();
 }
+// ---- J. the train scene: a tap on the train itself drives it ----
+{
+  const t = await open(true, { scene: 'share', duo: false });
+  const { page } = t;
+  let drove = false;
+  for (let i = 0; i < 600 && !drove; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-wait"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-wait"]');
+    else if (await has('[data-test="toot-p1"]')) {
+      // never touch the button: tap the engine four times
+      for (let k = 0; k < 4; k++) { await tap(t, '.train-car'); await page.waitForTimeout(150); }
+      drove = true;
+    }
+    await page.waitForTimeout(50);
+  }
+  let done = true;
+  await page.waitForSelector('[data-test="hat"]', { timeout: 10000 }).catch(() => (done = false));
+  ok('tapping the train itself takes it all the way round', drove && done);
+  await t.close();
+}
 await browser.close();

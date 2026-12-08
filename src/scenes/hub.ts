@@ -4,7 +4,7 @@ import { h } from '../core/dom';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { getBlob, persist, save, session, sessionProgress, timeLeft } from '../core/store';
-import { playBlob } from '../core/voice';
+import { FAST, playBlob } from '../core/voice';
 import { grownButton } from '../ui/grown';
 import { banners, makeChimp, sparkles, zoneOf } from '../ui/parts';
 
@@ -148,9 +148,20 @@ export async function hubScene(ctx: Ctx) {
   // The places take no taps for the first moment, so a finger that was still tapping in the
   // last scene (the disco, say) cannot choose by accident. Then they answer straight away.
   // (The time warning, when there is one, is also heard in full first.)
+  // A child who is still tapping where the disco chimp was is not choosing either: the places
+  // wait for a short pause in the tapping (but never longer than four seconds in all).
   let settled = false;
   let ready = false;
-  ctx.wait(1200).then(() => (settled = true), () => {});
+  let lastTouch = performance.now();
+  const noteTouch = () => (lastTouch = performance.now());
+  ctx.root.addEventListener('pointerdown', noteTouch, true);
+  ctx.onEnd(() => ctx.root.removeEventListener('pointerdown', noteTouch, true));
+  (async () => {
+    const t0 = performance.now();
+    await ctx.wait(1200);
+    while (!FAST && performance.now() - lastTouch < 600 && performance.now() - t0 < 4000) await ctx.wait(100, true);
+    settled = true;
+  })().catch(() => {});
   const choice = new Promise<number>((res) => places.forEach((b, idx) => ctx.on(b, () => settled && ready && res(idx))));
 
   const spots = players.length === 1 ? [640] : [520, 760];
