@@ -202,7 +202,15 @@ export async function shareScene(ctx: Ctx) {
 
   /* ---------- the driver's hat: whoever wears it, it is their turn ---------- */
   const hat = emoji('cap', 80, 'hat');
+  const takeOff = () => {
+    hat.remove();
+    actors.forEach((a) => a.chimp.setHat(false));
+  };
   const wear = (on: HTMLElement, top = '-7%') => {
+    takeOff();
+    // on a chimp the hat is part of its head, so it moves with every bounce; the hedgehog stands still
+    const chimp = actors.find((a) => a.chimp.el === on)?.chimp;
+    if (chimp) return chimp.setHat(true);
     Object.assign(hat.style, { position: 'absolute', left: '27%', top, width: '46%', height: 'auto', zIndex: '3' });
     on.append(hat);
   };
@@ -302,7 +310,7 @@ export async function shareScene(ctx: Ctx) {
    * sends it. If nobody passes it, Nana Owl does: no stand-off, and the waiting child is never stuck.
    */
   const passHat = async (from: Actor, to: HTMLElement, top?: string) => {
-    hat.remove();
+    takeOff();
     const c = centreOf(from.chimp.el);
     const token = tapItem('cap', 110, c.x + (c.x < 640 ? 150 : -150), c.y - 50, 'hat');
     token.style.zIndex = '25';

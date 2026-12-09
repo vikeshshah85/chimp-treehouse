@@ -37,7 +37,7 @@ export async function grownupsScene(ctx: Ctx) {
     const pics: [KidLook['pic'], string][] = [['a', 'Picture A'], ['b', 'Picture B'], ['drawn', 'Simple drawing']];
     const name = h('input', { type: 'text', value: p.name, maxlength: '14', 'data-test': `name-${p.id}` }) as HTMLInputElement;
     name.addEventListener('input', () => { p.name = name.value.trim() || (p.id === 'p1' ? 'Player 1' : 'Player 2'); persist(); });
-    const chimpName = h('input', { type: 'text', value: p.chimp.name, maxlength: '12' }) as HTMLInputElement;
+    const chimpName = h('input', { type: 'text', value: p.chimp.name, maxlength: '16' }) as HTMLInputElement;
     chimpName.addEventListener('input', () => { p.chimp.name = chimpName.value.trim() || 'Bongo'; persist(); });
     return h(
       'div',

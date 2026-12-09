@@ -8,7 +8,7 @@ import { sfx } from '../core/sfx';
 import { persist, session, type Profile } from '../core/store';
 import { speakText } from '../core/voice';
 import { LINES } from '../content/lines';
-import { banners, makeChimp, sparkles, stand, tickButton, zoneOf } from '../ui/parts';
+import { banners, fitText, makeChimp, sparkles, stand, tickButton, zoneOf } from '../ui/parts';
 
 const NAMES = ['Bongo', 'Zuzu', 'Momo', 'Noodle', 'Banjo', 'Pickle', 'Pip', 'Kiki', 'Coco', 'Jojo', 'Bobo', 'Wobble'];
 
@@ -163,6 +163,7 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
         if (name === p.chimp.name) b.style.borderColor = '#58c96b';
         btns.push(b);
         add(b, x0 - 6 + (k % 2) * 186, 196 + Math.floor(k / 2) * 120);
+        fitText(b, 36);
         ctx.on(b, () => {
           p.chimp.name = name;
           btns.forEach((o) => (o.style.borderColor = '#fff'));

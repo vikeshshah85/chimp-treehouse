@@ -168,6 +168,24 @@ export function sayCue(ctx: Ctx, p: Profile, chimp: HTMLElement, words: string) 
   return () => el.remove();
 }
 
+/**
+ * Make the words on a button fit it. A name typed by a grown-up can be long, or two words: the
+ * words may wrap onto lines, and the letters shrink until every line is inside the button.
+ * The element must already be on the page.
+ */
+export function fitText(el: HTMLElement, max: number, min = 16) {
+  const words = h('span', null, el.textContent ?? '');
+  Object.assign(words.style, { display: 'inline-block', lineHeight: '1.08', maxWidth: '100%' });
+  el.replaceChildren(words);
+  Object.assign(el.style, { display: 'grid', placeItems: 'center', padding: '0 8px', overflow: 'hidden' });
+  for (let size = max; size >= min; size -= 2) {
+    el.style.fontSize = `${size}px`;
+    // scrollWidth is the widest unbroken word; offsetHeight is all the lines together
+    if (words.scrollWidth <= el.clientWidth - 16 && words.offsetHeight <= el.clientHeight - 6) return;
+  }
+  words.style.overflowWrap = 'anywhere';
+}
+
 /** Little house button: back to the treehouse. */
 export function homeButton(ctx: Ctx) {
   const b = h('button', { class: 'home-btn tappable', 'data-test': 'home' });

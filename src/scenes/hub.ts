@@ -187,9 +187,7 @@ export async function hubScene(ctx: Ctx) {
   void zoneOf;
   const chooser = turn < 0 ? null : chimps[turn];
   if (chooser) {
-    const hat = emoji('cap', 70, 'hat');
-    Object.assign(hat.style, { position: 'absolute', left: '27%', top: '-7%', width: '46%', height: 'auto', zIndex: '3' });
-    chooser.el.append(hat);
+    chooser.setHat(true);
   }
 
   let leaving = false;

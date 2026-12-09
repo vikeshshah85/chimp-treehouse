@@ -1,3 +1,4 @@
+import { EMOJI } from '../art/emoji';
 import { h, svg } from '../core/dom';
 import type { Talker } from '../core/scene';
 import type { ChimpLook } from '../core/store';
@@ -211,6 +212,17 @@ export class Chimp implements Talker {
 
   flip(on: boolean) {
     this.el.classList.toggle('flip', on);
+  }
+
+  /**
+   * Put the red turn hat on, or take it off. The hat is part of the head, so it bounces, dances,
+   * nods and tilts with the chimp (a picture laid over the top would stay still while the chimp moves).
+   */
+  setHat(on: boolean) {
+    this.el.querySelector('.hat')?.remove();
+    if (!on) return;
+    const hat = svg(`<svg><image class="hat e-cap" href="${EMOJI.cap}" x="54" y="-30" width="92" height="92"/></svg>`).firstElementChild!;
+    this.el.querySelector('.head')!.append(hat);
   }
 
   destroy() {

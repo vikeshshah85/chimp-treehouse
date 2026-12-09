@@ -566,4 +566,47 @@ for (const duo of [false, true]) {
   ok('an older save: places already played do not sparkle, new ones do', !!old?.sorry && !!old?.no && !old?.try && Date.now() - old.sorry < 60000);
   await t.close();
 }
+// ---- O. a long chimp name typed by a grown-up fits its button; the turn hat stays on the chimp's head ----
+{
+  const t = await open(true, { scene: 'hub', duo: true });
+  const { page } = t;
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.profiles[0].chimp.name = 'Marshmallowy';
+    g.save.profiles[1].chimp.name = 'Banana Crisp';
+    g.go('meet', { makerOnly: true });
+  });
+  for (let step = 0; step < 2; step++) {
+    await page.waitForTimeout(900);
+    for (const id of ['p1', 'p2']) if (await page.locator(`[data-test="tick-${id}"]`).count()) { await tap(t, `[data-test="tick-${id}"]`); await page.waitForTimeout(200); }
+  }
+  await page.waitForSelector('[data-test="name-p2-0"]');
+  await page.waitForTimeout(700);
+  const fit = await page.evaluate(() => ['name-p1-0', 'name-p2-0'].map((id) => {
+    const b = document.querySelector(`[data-test="${id}"]`);
+    const w = b.firstElementChild;
+    return { name: b.textContent, inside: !!w && w.scrollWidth <= b.clientWidth && w.offsetHeight <= b.clientHeight, size: parseInt(getComputedStyle(b).fontSize) };
+  }));
+  ok('long chimp names (one long word, two words) fit inside their buttons', fit.every((f) => f.inside && f.size >= 16), `(${JSON.stringify(fit)})`);
+  await page.screenshot({ path: 'shots/check-names.png' });
+  await t.close();
+}
+{
+  const t = await open(false, { scene: 'hub', duo: true, chooser: 0 });
+  const { page } = t;
+  await page.waitForSelector('[data-test="chimp-p1"] .hat');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => (document.querySelector('[data-test="chimp-p1"]').dataset.anim = 'bounce'));
+  const rows = [];
+  for (let i = 0; i < 14; i++) {
+    rows.push(await page.evaluate(() => { const c = document.querySelector('[data-test="chimp-p1"]'); return [c.querySelector('.hat').getBoundingClientRect().top, c.querySelector('.head ellipse.fur').getBoundingClientRect().top]; }));
+    await page.waitForTimeout(70);
+  }
+  const tops = rows.map((r) => r[0]);
+  const gaps = rows.map((r) => r[1] - r[0]);
+  const travel = Math.max(...tops) - Math.min(...tops);
+  const slip = Math.max(...gaps) - Math.min(...gaps);
+  ok('the turn hat bounces with the chimp, and stays on its head', travel >= 10 && slip <= 4, `(moves ${Math.round(travel)} px, slips ${Math.round(slip)} px)`);
+  await t.close();
+}
 await browser.close();
