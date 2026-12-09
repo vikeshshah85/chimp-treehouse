@@ -326,10 +326,35 @@ body.portrait #rotate { display: flex; }
 /* (it takes touches, so a child who taps the sparkle has chosen the place it sits on) */
 .place .fresh { position: absolute; right: -6px; top: -16px; width: 64px; height: 64px; pointer-events: auto; filter: drop-shadow(0 3px 0 rgba(90, 50, 0, .4)); animation: twinkle 2.6s ease-in-out infinite; }
 .place .fresh svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* the ladder to the other floor: the same shape as a place, with an arrow that says which way */
+.place.ladder .pic { position: relative; background: #e6f6ff; }
+.place.ladder .arrow { position: absolute; right: -4px; bottom: -4px; width: 54px; height: 54px; border-radius: 50%; background: #58c96b; border: 5px solid #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .16); }
+.place.ladder .arrow::after { content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -5px 0 0 -11px; border-left: 6px solid #fff; border-top: 6px solid #fff; border-radius: 3px; transform: rotate(45deg); }
+.place.ladder .arrow.down::after { margin-top: -15px; transform: rotate(225deg); }
+.place.ladder .minis { position: absolute; top: 20px; width: 104px; display: flex; flex-wrap: wrap; gap: 6px; }
+.place.ladder .minis.l { right: 100%; margin-right: -8px; justify-content: flex-end; }
+.place.ladder .minis.r { left: 100%; margin-left: -8px; }
+.place.ladder .minis span { width: 48px; height: 48px; border-radius: 50%; background: #fff; border: 4px solid #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .16); display: grid; place-items: center; }
 /* two players: six places share half the screen, so each is a little smaller */
 .place.half .pic { width: 136px; height: 136px; }
 .place.half .label { font-size: 28px; }
 @keyframes twinkle { 0%, 100% { transform: scale(.78) rotate(-8deg); opacity: .75; } 50% { transform: scale(1.08) rotate(8deg); opacity: 1; } }
+
+/* ---------- kite hill ---------- */
+.knot { width: 130px; height: 130px; display: grid; place-items: center; z-index: 9; transition: opacity .4s; }
+
+/* ---------- the bubble stall ---------- */
+.wand { width: 130px; height: 130px; display: grid; place-items: center; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .14)); }
+.wand-pot { width: 130px; height: 150px; z-index: 7; pointer-events: none; }
+.wand-pot .cup { position: absolute; left: 22px; top: 58px; width: 86px; height: 62px; border-radius: 8px 8px 22px 22px; background: #7c8cf0; box-shadow: inset 0 -10px 0 rgba(0, 0, 0, .12); }
+/* the wand a visitor has asked for: on top of its neighbours, with a generous touch area */
+.wand.asked { z-index: 8 !important; }
+.wand.asked::before { content: ''; position: absolute; inset: -16px; }
+/* what a visitor is asking for, shown in a speech bubble beside them */
+.want { position: absolute; width: 112px; height: 100px; display: grid; place-items: center; background: #fff; border: 6px solid #7fd6e8; border-radius: 50px 50px 50px 12px; box-shadow: 0 6px 0 rgba(0, 0, 0, .14); z-index: 9; pointer-events: none; }
+.want.right { border-radius: 50px 50px 12px 50px; }
+.bubble { position: absolute; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 0 0 2px rgba(40, 90, 140, .18); background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .98) 0 14%, rgba(255, 255, 255, .42) 15% 100%); z-index: 11; pointer-events: none; animation: bubble 2.4s ease-out forwards; }
+@keyframes bubble { 0% { transform: translate(0, 0) scale(.3); opacity: 0; } 15% { opacity: 1; transform: translate(calc(var(--drift, 0px) * .2), -30px) scale(1); } 100% { transform: translate(var(--drift, 0px), -300px) scale(1.1); opacity: 0; } }
 
 /* ---------- mission card ---------- */
 /* small enough to sit above the chimps' heads, so they can be seen celebrating */

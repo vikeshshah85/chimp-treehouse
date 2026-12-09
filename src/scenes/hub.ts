@@ -76,7 +76,7 @@ export async function checkinScene(ctx: Ctx) {
       chimps[i].setMood('joy');
       sparkles(ctx.root, cols[i] + 130, 560, 7);
       sfx.sparkle();
-      const known = ['sorry', 'kind', 'no', 'share', 'try', 'job'].includes(s.habit) ? s.habit : 'other';
+      const known = HABITS.includes(s.habit) ? s.habit : 'other';
       await ctx.say(`spot.${known}`);
       if (s.clip) {
         const blob = await getBlob(s.clip);
@@ -91,20 +91,30 @@ export async function checkinScene(ctx: Ctx) {
   go('hub');
 }
 
-/** The six places. Each keeps its own spot, so a child who cannot read finds it by where it is. */
-const PLACES: { id: string; scene: string; pic: EmojiName; label: string }[] = [
-  { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry' },
-  { id: 'kind', scene: 'kind', pic: 'heart', label: 'Kind' },
-  { id: 'no', scene: 'no', pic: 'biscuit', label: 'No' },
-  { id: 'share', scene: 'share', pic: 'train', label: 'Share' },
-  { id: 'try', scene: 'try', pic: 'frogface', label: 'Try' },
-  { id: 'job', scene: 'job', pic: 'teddy', label: 'Jobs' },
+/**
+ * The places. Each keeps its own spot, so a child who cannot read finds it by where it is.
+ * Six are downstairs; the newer ones are upstairs, up the ladder (two more spots are kept for them).
+ */
+const PLACES: { id: string; scene: string; pic: EmojiName; label: string; up?: boolean; slot: number }[] = [
+  { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry', slot: 0 },
+  { id: 'kind', scene: 'kind', pic: 'heart', label: 'Kind', slot: 1 },
+  { id: 'no', scene: 'no', pic: 'biscuit', label: 'No', slot: 2 },
+  { id: 'share', scene: 'share', pic: 'train', label: 'Share', slot: 3 },
+  { id: 'try', scene: 'try', pic: 'frogface', label: 'Try', slot: 4 },
+  { id: 'job', scene: 'job', pic: 'teddy', label: 'Jobs', slot: 5 },
+  { id: 'ask', scene: 'ask', pic: 'kite', label: 'Help', up: true, slot: 0 },
+  { id: 'manners', scene: 'manners', pic: 'bubbles', label: 'Please', up: true, slot: 1 },
 ];
+/** Every habit that has a place (and so a "spotted in real life" line). */
+export const HABITS = PLACES.map((p) => p.id);
 
-/** One player: a single row across the screen, above the chimp. */
-const ROW = (k: number): [number, number] => [32 + 208 * k, 366];
-/** Two players: three by two on the chooser's half (the left half here; the right half mirrors it). */
-const GRID = (k: number, right: boolean): [number, number] => [[24, 220, 416][k % 3] + (right ? 664 : 0), k < 3 ? 128 : 344];
+/** One player: a single row across the screen, above the chimp (six downstairs, four upstairs). */
+const ROW = (k: number, up: boolean): [number, number] => (up ? [136 + 272 * k, 366] : [32 + 208 * k, 366]);
+/** Two players: on the chooser's half (the left half here; the right half mirrors it), in two rows. */
+const GRID = (k: number, up: boolean, right: boolean): [number, number] =>
+  up ? [[100, 364][k % 2] + (right ? 664 : 0), k < 2 ? 128 : 344] : [[24, 220, 416][k % 3] + (right ? 664 : 0), k < 3 ? 128 : 344];
+/** The ladder between downstairs and upstairs: always in the bottom corner of the chooser's side. */
+const LADDER = (turn: number): [number, number] => [turn === 0 ? 28 : 1076, 596];
 
 /**
  * The sparkle: a big and a small four-pointed star, bright pink with a gold edge. Pink is in none
@@ -124,11 +134,14 @@ function sparkle() {
 let welcomed = 0;
 
 /** The treehouse: choose where to play. The sun shows how much playtime is left. */
-export async function hubScene(ctx: Ctx) {
+export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
   if (!session.active) return go('start');
   if (timeLeft() <= 0) return go('ending');
   const players = session.players;
-  ctx.root.append(backdrop('hub'));
+  // `params` is only given when the ladder has just been used; coming back from a game is always downstairs
+  const up = !!params?.up;
+  const viaLadder = !!params;
+  ctx.root.append(backdrop(up ? 'hub2' : 'hub'));
   const tint = h('div', { class: 'tint' });
   const sun = h('div', { class: 'sun' });
   ctx.root.append(sun, tint);
@@ -145,7 +158,7 @@ export async function hubScene(ctx: Ctx) {
 
   // one flower for every real-life habit a grown-up has spotted
   const spotted = save.profiles.reduce((t, p) => t + p.spotted.filter((s) => s.shown).length, 0);
-  for (let i = 0; i < Math.min(spotted, 24); i++) {
+  for (let i = 0; i < (up ? 0 : Math.min(spotted, 24)); i++) {
     const f = emoji('flower', 44, 'flower');
     f.style.left = `${30 + ((i * 97) % 1200)}px`;
     f.style.top = `${722 + ((i * 37) % 40)}px`;
@@ -157,21 +170,49 @@ export async function hubScene(ctx: Ctx) {
   // screen, and the chooser's chimp wears the turn hat. (The screen cannot tell whose finger it is,
   // so this is still a rule the children keep; the layout makes it easy to keep.)
   const turn = players.length === 2 ? (save.chooser ?? 0) % 2 : -1;
-  const places = PLACES.map((pl, k) => {
+  const here = PLACES.filter((pl) => !!pl.up === up);
+  const fresh = (pl: { id: string }) => notPlayedThisWeek(players, pl.id);
+  const places = here.map((pl) => {
     const b = h('button', { class: 'place tappable pop-in', 'data-test': `place-${pl.id}` }, h('div', { class: 'pic' }, emoji(pl.pic, turn < 0 ? 96 : 88)), h('div', { class: 'label' }, pl.label));
-    const [x, y] = turn < 0 ? ROW(k) : GRID(k, turn === 1);
+    const [x, y] = turn < 0 ? ROW(pl.slot, up) : GRID(pl.slot, up, turn === 1);
     b.style.left = `${x}px`;
     b.style.top = `${y}px`;
     if (turn >= 0) b.classList.add('half');
     // A small, slow sparkle on a place that nobody playing today has played this week. It is only
     // a nudge: nothing is hidden, counted or said, and it goes once the place has been played.
-    if (notPlayedThisWeek(players, pl.id)) {
+    if (fresh(pl)) {
       b.dataset.fresh = '1';
       b.append(h('div', { class: 'fresh' }, sparkle()));
     }
     ctx.root.append(b);
     return b;
   });
+  // The ladder goes to the other floor. It sparkles when something up there has not been played this week.
+  const ladder = h(
+    'button',
+    { class: 'place half ladder tappable pop-in', 'data-test': 'ladder' },
+    h('div', { class: 'pic' }, emoji('ladder', 84), h('div', { class: `arrow ${up ? 'down' : 'up'}` })),
+    h('div', { class: 'label' }, up ? 'Down' : 'Up'),
+  );
+  const [lx, ly] = LADDER(turn < 0 ? 1 : turn);
+  ladder.style.left = `${lx}px`;
+  ladder.style.top = `${ly}px`;
+  // Beside the "Up" ladder are small pictures of the places it leads to, so a child looking for
+  // the kite can see where it is without being able to read.
+  if (!up) {
+    const minis = h('div', { class: `minis ${lx > 640 ? 'l' : 'r'}` }, ...PLACES.filter((pl) => pl.up).map((pl) => h('span', null, emoji(pl.pic, 34))));
+    ladder.append(minis);
+  }
+  // The treehouse picture has a ladder of its own (and upstairs, a hatch). A child who taps that
+  // has the right idea, so it works as well.
+  const drawn = h('div', { class: 'abs tappable', 'data-test': 'ladder-art' });
+  Object.assign(drawn.style, up ? { left: '1030px', top: '620px', width: '236px', height: '136px', zIndex: '5' } : { left: '972px', top: '258px', width: '176px', height: '226px', zIndex: '5' });
+  ctx.root.append(drawn);
+  if (!up && PLACES.some((pl) => pl.up && fresh(pl))) {
+    ladder.dataset.fresh = '1';
+    ladder.append(h('div', { class: 'fresh' }, sparkle()));
+  }
+  ctx.root.append(ladder);
   // The places take no taps for the first moment, so a finger that was still tapping in the
   // last scene (the disco, say) cannot choose by accident. Then they answer straight away.
   // (The time warning, when there is one, is also heard in full first.)
@@ -189,7 +230,8 @@ export async function hubScene(ctx: Ctx) {
     while (!FAST && performance.now() - lastTouch < 600 && performance.now() - t0 < 4000) await ctx.wait(100, true);
     settled = true;
   })().catch(() => {});
-  const choice = new Promise<number>((res) => places.forEach((b, idx) => ctx.on(b, () => settled && ready && res(idx))));
+  // a choice is a place (its number here) or the ladder (-1)
+  const choice = new Promise<number>((res) => [...places, ladder, drawn].forEach((b, idx) => ctx.on(b, () => settled && ready && res(b === ladder || b === drawn ? -1 : idx))));
 
   const spots = players.length === 1 ? [640] : [520, 760];
   const chimps = players.map((p, i) => makeChimp(ctx, p, spots[i], 770, 150, i === 1));
@@ -216,7 +258,7 @@ export async function hubScene(ctx: Ctx) {
   }, 1000);
   ctx.onEnd(() => clearInterval(timer));
 
-  const firstVisit = welcomed !== session.startedAt;
+  const firstVisit = !viaLadder && welcomed !== session.startedAt;
   welcomed = session.startedAt;
   // a warning before the end, said in full before anything else, so stopping is never a surprise
   if (timeLeft() < 180_000 && !session.warned) {
@@ -225,7 +267,7 @@ export async function hubScene(ctx: Ctx) {
     await ctx.say('hub.warn');
   }
   ready = true;
-  if (chooser) {
+  if (chooser && !viaLadder) {
     // a tap on a place cuts the hat line short: the places are never dead while somebody talks
     chooser.act('jump', 700);
     await Promise.race([ctx.say('hub.turn'), choice]);
@@ -233,17 +275,23 @@ export async function hubScene(ctx: Ctx) {
   // each place is named aloud while it wiggles, so a child who cannot read can still choose
   const i = await ctx.promptEach(
     firstVisit ? 'hub.welcome' : 'hub.where',
-    PLACES.map((pl, k) => ({ line: `hub.${pl.id}`, targets: [places[k]] })),
+    [...here.map((pl, k) => ({ line: `hub.${pl.id}`, targets: [places[k]] })), { line: up ? 'hub.down' : 'hub.up', targets: [ladder] }],
     choice,
   );
   leaving = true;
+  sfx.pop();
+  if (i < 0) {
+    // up or down the ladder: the same child is still choosing
+    places.forEach((b) => b.classList.add('fade-out'));
+    await ctx.wait(250);
+    return go('hub', { up: !up });
+  }
   if (chooser) {
     save.chooser = (save.chooser ?? 0) + 1;
     persist();
   }
-  sfx.pop();
-  places.forEach((b, idx) => idx !== i && b.classList.add('fade-out'));
+  [...places, ladder].forEach((b, idx) => idx !== i && b.classList.add('fade-out'));
   chimps.forEach((c) => c.setMood('joy'));
-  await ctx.say(`hub.${PLACES[i].id}`);
-  go(PLACES[i].scene);
+  await ctx.say(`hub.${here[i].id}`);
+  go(here[i].scene);
 }

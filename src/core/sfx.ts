@@ -108,6 +108,8 @@ export const sfx = {
     tone({ f: 260, to: 110, d: 0.22, type: 'sine', v: 0.22 });
   },
   giggle: () => [12, 16, 12, 16, 19].forEach((s, i) => tone({ f: N(s), d: 0.09, type: 'triangle', v: 0.16, at: i * 0.09 })),
+  // blowing bubbles: a few light rising blips, never the same twice
+  bubbles: () => [0, 1, 2].forEach((i) => tone({ f: 520 + Math.random() * 260 + i * 90, to: 900 + Math.random() * 300 + i * 90, d: 0.09, type: 'sine', v: 0.16, at: i * 0.07 })),
   // a toy going into the box: the same soft knock at a different pitch each time
   tidy: (n = 0) => { tone({ f: N([0, 4, 7, 12, 5, 9, 2, 14][n % 8] - 5), d: 0.12, type: 'triangle', v: 0.26 }); noise(0.05, 0.1, 800); },
   sparkle: () => [19, 24, 28, 31].forEach((s, i) => tone({ f: N(s), d: 0.25, v: 0.1, at: i * 0.06 })),

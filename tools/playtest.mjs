@@ -86,7 +86,7 @@ async function act(prefer = []) {
     const prev = sizes.get(key);
     if (!prev || t.w * t.h < prev.w * prev.h) sizes.set(key, { w: t.w, h: t.h });
   }
-  if (/card-(hide|play|push|stay|later)/.test(String(t.what))) wrongTapped.add(lastScene);
+  if (/card-(hide|play|push|stay|later|alone|grab)/.test(String(t.what))) wrongTapped.add(lastScene);
   await page.touchscreen.tap(t.x, t.y);
   return true;
 }
@@ -129,12 +129,13 @@ try {
   await playUntil(['checkin'], (n) => (n % 3 === 2 ? ['[data-test^="tick-"]'] : ['[data-test^="kid-"].nudge', n % 3 ? '[data-test^="fur-"],[data-test^="cos-"],[data-test^="name-"]' : '[data-test$="-4"],[data-test$="-dj"],[data-test$="-3"]']));
   await playUntil(['hub'], ['[data-test^="feel-"]:not(.dim):not(.chosen)']);
   const fresh = ':not(.dim):not(.chosen):not(.tried)';
-  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`, `[data-test="card-wait"]${fresh}`, `[data-test="card-try"]${fresh}`, `[data-test="card-now"]${fresh}`];
-  const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`, `[data-test="card-push"]${fresh}`, `[data-test="card-stay"]${fresh}`, `[data-test="card-later"]${fresh}`];
+  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`, `[data-test="card-wait"]${fresh}`, `[data-test="card-try"]${fresh}`, `[data-test="card-now"]${fresh}`, `[data-test="card-ask"]${fresh}`, `[data-test="card-please"]${fresh}`];
+  const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`, `[data-test="card-push"]${fresh}`, `[data-test="card-stay"]${fresh}`, `[data-test="card-later"]${fresh}`, `[data-test="card-alone"]${fresh}`, `[data-test="card-grab"]${fresh}`];
   // with --bad, pick the chimp's unhelpful idea once in each scene, then the helpful one
   const common = () => ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', '[data-test="hat"]', '[data-test^="toot-"]', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen):not(.tried)'];
-  for (const place of ['sorry', 'kind', 'no', 'share', 'try', 'job']) {
-    await playUntil([place], [`[data-test="place-${place}"]`]);
+  for (const place of ['sorry', 'kind', 'no', 'share', 'try', 'job', 'ask', 'manners']) {
+    // a place that is not on this floor is up the ladder
+    await playUntil([place], [`[data-test="place-${place}"]`, '[data-test="ladder"]']);
     await playUntil(['disco'], common, `-${place}`);
     await page.waitForFunction(() => window.__scene === 'hub');
   }

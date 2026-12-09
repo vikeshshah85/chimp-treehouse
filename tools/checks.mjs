@@ -247,7 +247,8 @@ for (const duo of [false, true]) {
   }
   await page.waitForTimeout(Math.max(0, 13000 - (Date.now() - t0)));
   ok('the prompt is not said again while the child is tapping', (await said()) === 1, `(said ${await said()} times in 13 s)`);
-  await page.waitForTimeout(6000);
+  // (a slow machine can stretch the quiet spell, so wait for the second saying instead of a fixed time)
+  await page.waitForFunction(() => window.__plays.filter((s) => s.includes('s.intro')).length >= 2, null, { timeout: 15000 }).catch(() => {});
   ok('the prompt is said again once the child has stopped', (await said()) === 2, `(said ${await said()} times)`);
   await t.close();
 }
@@ -273,7 +274,7 @@ for (const chooser of [0, 1]) {
   const { page } = t;
   await page.waitForSelector('[data-test="place-share"]');
   await page.waitForTimeout(700);
-  const boxes = await page.evaluate(() => [...document.querySelectorAll('.place')].map((p) => ({ l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, h: p.offsetHeight })));
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.place:not(.ladder)')].map((p) => ({ l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, h: p.offsetHeight })));
   const onHalf = boxes.every((b) => (chooser === 0 ? b.l + b.w <= 640 : b.l >= 640));
   const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.l + a.w <= b.l || b.l + b.w <= a.l || a.t + a.h <= b.t || b.t + b.h <= a.t));
   const hat = await page.evaluate((c) => !!document.querySelector(`[data-test="chimp-p${c + 1}"] .hat`), chooser);
@@ -520,7 +521,7 @@ for (const duo of [false, true]) {
     const { page } = t;
     await page.waitForSelector('[data-test="place-job"]');
     await page.waitForTimeout(700);
-    const places = await page.evaluate(() => [...document.querySelectorAll('.place')].map((p) => ({ id: p.dataset.test.slice(6), l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, h: p.offsetHeight, fresh: p.dataset.fresh === '1' })));
+    const places = await page.evaluate(() => [...document.querySelectorAll('.place:not(.ladder)')].map((p) => ({ id: p.dataset.test.slice(6), l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, h: p.offsetHeight, fresh: p.dataset.fresh === '1' })));
     spots.push(places);
     if (spots.length === 1) {
       const apart = places.every((a, i) => places.every((b, j) => i === j || a.l + a.w + 20 <= b.l || b.l + b.w + 20 <= a.l));
@@ -552,7 +553,7 @@ for (const duo of [false, true]) {
   const { page } = t;
   await page.waitForSelector('[data-test="place-job"]');
   await page.waitForTimeout(500);
-  const fresh = await page.evaluate(() => [...document.querySelectorAll('.place')].filter((p) => p.dataset.fresh === '1').map((p) => p.dataset.test.slice(6)).sort().join(','));
+  const fresh = await page.evaluate(() => [...document.querySelectorAll('.place:not(.ladder)')].filter((p) => p.dataset.fresh === '1').map((p) => p.dataset.test.slice(6)).sort().join(','));
   ok('treehouse, two players: no sparkle on a place either child has played this week', fresh === 'kind,no,share,sorry', `(${fresh})`);
   // a save from before play dates were kept: what has been played counts as played today
   await page.evaluate(() => {
@@ -607,6 +608,129 @@ for (const duo of [false, true]) {
   const travel = Math.max(...tops) - Math.min(...tops);
   const slip = Math.max(...gaps) - Math.min(...gaps);
   ok('the turn hat bounces with the chimp, and stays on its head', travel >= 10 && slip <= 4, `(moves ${Math.round(travel)} px, slips ${Math.round(slip)} px)`);
+  await t.close();
+}
+// ---- P. the treehouse ladder: upstairs and back, the same child still choosing ----
+{
+  const t = await open(false, { scene: 'hub', duo: true, chooser: 1, last: [{ ask: 0, manners: 0 }, {}] });
+  const { page } = t;
+  await page.waitForSelector('[data-test="ladder"]');
+  await page.waitForTimeout(2600);
+  const down = await page.evaluate(() => ({ n: document.querySelectorAll('.place:not(.ladder)').length, ladderX: document.querySelector('[data-test="ladder"]').offsetLeft, fresh: document.querySelector('[data-test="ladder"]').dataset.fresh === '1' }));
+  ok('treehouse: the ladder is on the chooser\'s half, and has no sparkle when everything upstairs has been played this week', down.n === 6 && down.ladderX >= 640 && !down.fresh, `(${JSON.stringify(down)})`);
+  await tap(t, '[data-test="ladder"]');
+  await page.waitForSelector('[data-test="place-ask"]', { timeout: 8000 });
+  await page.waitForTimeout(2600);
+  const up = await page.evaluate(() => ({
+    places: [...document.querySelectorAll('.place:not(.ladder)')].map((p) => p.dataset.test.slice(6)).join(','),
+    onHalf: [...document.querySelectorAll('.place')].every((p) => p.offsetLeft >= 640),
+    apart: [...document.querySelectorAll('.place')].every((a, i, all) => all.every((b, j) => i === j || a.offsetLeft + a.offsetWidth <= b.offsetLeft || b.offsetLeft + b.offsetWidth <= a.offsetLeft || a.offsetTop + a.offsetHeight <= b.offsetTop || b.offsetTop + b.offsetHeight <= a.offsetTop)),
+    hat: !!document.querySelector('[data-test="chimp-p2"] .hat'),
+    chooser: window.__game.save.chooser,
+  }));
+  ok('treehouse: up the ladder are the newer places, on the same child\'s half, and it is still that child\'s turn', up.places === 'ask,manners' && up.onHalf && up.apart && up.hat && up.chooser === 1, `(${JSON.stringify(up)})`);
+  await page.screenshot({ path: 'shots/check-hub-up.png' });
+  await tap(t, '[data-test="ladder"]');
+  await page.waitForSelector('[data-test="place-sorry"]', { timeout: 8000 });
+  await page.waitForTimeout(2600);
+  await tap(t, '[data-test="place-try"]');
+  let went = true;
+  await page.waitForFunction(() => window.__scene === 'try', null, { timeout: 10000 }).catch(() => (went = false));
+  ok('treehouse: back down the ladder, and a place can be chosen; the turn then passes on', went && (await page.evaluate(() => window.__game.save.chooser)) === 2);
+  await t.close();
+}
+{
+  const t = await open(true, { scene: 'hub', duo: false, last: [{ sorry: 0 }] });
+  const { page } = t;
+  await page.waitForSelector('[data-test="ladder"]');
+  await page.waitForTimeout(500);
+  ok('treehouse: the ladder sparkles when a place upstairs has not been played this week', await page.evaluate(() => document.querySelector('[data-test="ladder"]').dataset.fresh === '1'));
+  await t.close();
+}
+
+// ---- Q. Kite Hill: the kite waits for the boost, the knots are on the helper's half, Nana Owl is asked last ----
+for (const duo of [false, true]) {
+  const t = await open(true, { scene: 'ask', duo });
+  const { page } = t;
+  let early = null, knotsSide = null, owl = false, cues = 0, done = false;
+  await page.evaluate(() => {
+    window.__cues = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains('say-cue') && window.__cues.push(parseFloat(n.style.left) < 640 ? 'left' : 'right')))).observe(document.body, { childList: true, subtree: true });
+  });
+  for (let i = 0; i < 1200 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-ask"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-ask"]');
+    else if (await has('[data-test^="knot-"].nudge')) {
+      if (knotsSide === null) knotsSide = await page.evaluate(() => [...document.querySelectorAll('[data-test^="knot-"]')].every((k) => k.offsetLeft + 65 < 640));
+      await tap(t, '[data-test^="knot-"].nudge');
+    } else if (await has('[data-test="owl"].nudge')) { owl = true; await tap(t, '[data-test="owl"]'); }
+    else if (await has('[data-test="kite"].nudge')) await tap(t, '[data-test="kite"]');
+    else if (await has('[data-test="chimp-p2"].nudge') && !(await has('[data-test="chimp-p1"].nudge'))) {
+      // the helper's child is being asked to lift. First the other child taps the kite too early: nothing happens.
+      if (duo && early === null && (await page.evaluate(() => window.__scene === 'ask' && document.querySelector('[data-test="kite"]') && !document.querySelector('.card')))) {
+        const boosting = await page.evaluate(() => document.querySelector('[data-test="chimp-p2"]').dataset.anim === 'idle' && document.querySelector('[data-test="chimp-p2"]').dataset.mood === 'joy');
+        if (boosting) {
+          const before = await page.evaluate(() => document.querySelector('[data-test="kite"]').offsetTop);
+          await tap(t, '[data-test="kite"]');
+          await page.waitForTimeout(120);
+          early = await page.evaluate((before) => document.querySelector('[data-test="kite"]').offsetTop === before && !document.querySelector('[data-test="kite"]').classList.contains('settled'), before);
+        }
+      }
+      await tap(t, '[data-test="chimp-p2"]');
+    } else if (await has('[data-test^="chimp-"].nudge')) await tap(t, '[data-test^="chimp-"].nudge');
+    await page.waitForTimeout(40);
+  }
+  cues = await page.evaluate(() => window.__cues);
+  const who = duo ? 'two players' : 'one player';
+  ok(`kite hill, ${who}: plays to the end, with the knots on the helper's half and Nana Owl asked last`, done && knotsSide === true && owl, `(${JSON.stringify({ done, knotsSide, owl })})`);
+  if (duo) {
+    ok('kite hill, two players: tapping the kite before the boost does nothing', early === true, `(${early})`);
+    ok('kite hill, two players: each child is invited to say "Can you help me, please?" once', cues.filter((c) => c === 'left').length === 1 && cues.filter((c) => c === 'right').length === 1, `(${cues.join(',')})`);
+  } else ok('kite hill, one player: the child is invited to say the words once', cues.length === 1, `(${cues.join(',')})`);
+  await t.close();
+}
+
+// ---- R. the Bubble Stall: please and thank you for each child, and only the wand that was asked for answers ----
+for (const duo of [false, true]) {
+  const t = await open(true, { scene: 'manners', duo });
+  const { page } = t;
+  let wrongIgnored = null, served = 0, done = false, sides = [];
+  await page.evaluate(() => {
+    window.__cues = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains('say-cue') && window.__cues.push((parseFloat(n.style.left) < 640 ? 'left ' : 'right ') + n.textContent)))).observe(document.body, { childList: true, subtree: true });
+  });
+  for (let i = 0; i < 1200 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-please"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-please"]');
+    else if (await has('[data-test^="serve-"].nudge')) {
+      const id = await page.locator('[data-test^="serve-"].nudge').first().getAttribute('data-test');
+      if (wrongIgnored === null) {
+        // a wand that was not asked for does nothing, and is not marked wrong
+        const other = id.replace(/star|heart/, 'flower');
+        await tap(t, `[data-test="${other}"]`);
+        await page.waitForTimeout(120);
+        wrongIgnored = await page.evaluate((other) => { const w = document.querySelector(`[data-test="${other}"]`); return !!w && !w.classList.contains('settled') && !document.querySelector('.tried'); }, other);
+      }
+      sides.push(id.split('-')[1]);
+      await tap(t, `[data-test="${id}"]`);
+      await page.waitForTimeout(100);
+      if (await has(`[data-test="${id}"].settled`)) served++;
+    } else if (await has('[data-test^="wand-"].nudge')) await tap(t, '[data-test^="wand-"].nudge');
+    await page.waitForTimeout(40);
+  }
+  const cues = await page.evaluate(() => window.__cues);
+  const who = duo ? 'two players' : 'one player';
+  ok(`bubble stall, ${who}: plays to the end and both visitors are served`, done && served === 2 && sides.join(',') === 'left,right', `(${served} served: ${sides.join(',')})`);
+  ok(`bubble stall, ${who}: a wand that was not asked for does nothing`, wrongIgnored === true);
+  const want = duo ? ['left Please!', 'left Thank you!', 'right Please!', 'right Thank you!'] : ['left Please!', 'left Thank you!'];
+  ok(`bubble stall, ${who}: every child is invited to say please and thank you`, [...cues].sort().join('|') === want.join('|'), `(${cues.join(', ')})`);
+  if (duo) await page.screenshot({ path: 'shots/check-stall.png' });
   await t.close();
 }
 await browser.close();
