@@ -135,6 +135,8 @@ function sparkle() {
 }
 
 let welcomed = 0;
+/** Which floors have had their places read aloud in this session (the list is long, so it is read once). */
+const readOut = { session: 0, down: false, up: false };
 
 /** The treehouse: choose where to play. The sun shows how much playtime is left. */
 export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
@@ -275,8 +277,23 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
     chooser.act('jump', 700);
     await Promise.race([ctx.say('hub.turn'), choice]);
   }
-  // each place is named aloud while it wiggles, so a child who cannot read can still choose
-  const i = await ctx.promptEach(
+  // Each place is named aloud while it wiggles, so a child who cannot read can still choose.
+  // That takes a while, so it is done once for each floor in a session. On later visits the
+  // places just wiggle after a short question, and the names are read again only if nobody
+  // chooses for a few seconds.
+  let chosen: number | undefined;
+  void choice.then((v) => (chosen = v));
+  if (readOut.session !== session.startedAt) Object.assign(readOut, { session: session.startedAt, down: false, up: false });
+  const floor = up ? 'up' : 'down';
+  if (readOut[floor]) {
+    const all = [...places, ladder];
+    all.forEach((b) => b.classList.add('nudge'));
+    await Promise.race([ctx.say('hub.where'), choice]);
+    await Promise.race([ctx.wait(FAST ? 500 : 7000, true), choice]);
+    all.forEach((b) => b.classList.remove('nudge'));
+  }
+  readOut[floor] = true;
+  const i = chosen ?? await ctx.promptEach(
     firstVisit ? 'hub.welcome' : 'hub.where',
     [...here.map((pl, k) => ({ line: `hub.${pl.id}`, targets: [places[k]] })), { line: up ? 'hub.down' : 'hub.up', targets: [ladder] }],
     choice,

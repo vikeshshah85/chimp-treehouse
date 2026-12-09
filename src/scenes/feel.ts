@@ -104,8 +104,7 @@ export async function feelScene(ctx: Ctx) {
       },
     },
     { id: 'tell', pic: 'speech', line: 'f.c.tell' },
-  // keeping a feeling in is what many children do, so the invitation to choose again is a gentle one
-  ], 'r.choose', 170, 'f.again');
+  ]);
 
   // the child hears the words first, then has time to say them
   await ctx.say('f.ask', lead.chimp);
@@ -117,7 +116,8 @@ export async function feelScene(ctx: Ctx) {
   });
   crowd.stop();
   friend.chimp.el.classList.remove('nudge');
-  friend.chimp.setMood('calm');
+  // wide awake and kind: a listening face, not a sleepy one
+  friend.chimp.setMood('happy');
   await walk(friend, mx(520, friend));
   await ctx.say('f.yes', friend.chimp);
 
@@ -147,7 +147,7 @@ export async function feelScene(ctx: Ctx) {
     await moveTo(pic, mx(250 + i * 136, friend), 300, 800, 'ease-in-out');
     pic.classList.remove('settled');
     if (listening) await forOne(ctx, friend, () => ctx.prompt('f.hear', [pic], listening, undefined, i > 0));
-    else await ctx.wait(500);
+    else await ctx.wait(150);
     pic.classList.remove('nudge');
     pic.classList.add('settled', 'heard');
     friend.chimp.act('nod', 500);
@@ -187,7 +187,8 @@ export async function feelScene(ctx: Ctx) {
   sfx.heart();
   hearts(ctx.root, at.x - side(lead) * -70, at.y - 110, 6);
   shrink(0.36, 0.5);
-  lead.chimp.setMood('happy');
+  // a small, calm face: better, but it still misses the balloon
+  lead.chimp.setMood('calm');
   await ctx.wait(700);
   // the balloon is still gone, and the cloud is small, not gone
   await ctx.say('f.better', lead.chimp);

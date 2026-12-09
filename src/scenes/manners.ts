@@ -90,14 +90,14 @@ export async function mannersScene(ctx: Ctx) {
 
   /* ---------- bubbles ---------- */
   const bubble = (x: number, y: number) => {
-    const size = rand(38, 78);
+    const size = rand(44, 84);
     const b = h('div', { class: 'bubble' });
-    Object.assign(b.style, { left: `${x - size / 2 + rand(-26, 26)}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px`, animationDuration: `${rand(1.8, 2.8)}s`, borderColor: RINGS[Math.floor(rand(0, 3))] });
+    Object.assign(b.style, { left: `${x - size / 2 + rand(-26, 26)}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px`, animationDuration: `${rand(1.8, 2.8)}s`, color: RINGS[Math.floor(rand(0, 3))] });
     b.style.setProperty('--drift', `${rand(-60, 60)}px`);
     ctx.root.append(b);
     setTimeout(() => b.remove(), 2900);
   };
-  const blow = (x: number, y: number, n = 5) => {
+  const blow = (x: number, y: number, n = 6) => {
     sfx.bubbles();
     for (let i = 0; i < n; i++) setTimeout(() => ctx.alive && bubble(x, y), i * 110);
   };
@@ -277,12 +277,19 @@ export async function mannersScene(ctx: Ctx) {
     if (!left) want.classList.add('right');
     ctx.root.append(want);
     await ctx.say(askLine, v);
-    const w = hung.get(`${left ? 'left' : 'right'}-${pic}`)!;
-    w.classList.add('asked');
     // each child serves the visitor on their own side; a child playing alone serves both
     const server = (left ? L : R).human ? (left ? L : R) : L;
-    await forOne(ctx, server, () => ctx.prompt('p.serve', [w], ctx.tap(w), undefined, quiet));
-    w.classList.remove('nudge', 'pop-in', 'asked');
+    // The wand on the visitor's side is the one that wiggles. A child playing alone may just as
+    // well take the matching wand from the other side, and a tap on the picture in the visitor's
+    // speech bubble means the same thing, so both count.
+    const near = hung.get(`${left ? 'left' : 'right'}-${pic}`)!;
+    const far = hung.get(`${left ? 'right' : 'left'}-${pic}`);
+    const ok = [near, ...(duo || !far || far.classList.contains('settled') ? [] : [far])];
+    ok.forEach((el) => el.classList.add('asked'));
+    want.style.pointerEvents = 'auto';
+    const w = await forOne(ctx, server, () => ctx.prompt('p.serve', [near], Promise.race([...ok.map((el) => ctx.tap(el).then(() => el)), ctx.tap(want).then(() => near)]), undefined, quiet));
+    ok.forEach((el) => el.classList.remove('asked', 'nudge'));
+    w.classList.remove('nudge', 'pop-in');
     w.classList.add('settled');
     w.style.zIndex = '9';
     want.remove();

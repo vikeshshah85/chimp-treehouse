@@ -11,6 +11,10 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
+      // Only set (to 1) on the Cloudflare Pages build, where Cloudflare Access sits in front of the site. Without it the
+      // browser asks for the manifest without the sign-in cookie and would be sent to the login page instead.
+      // Unset (GitHub Pages) leaves the output exactly as before.
+      useCredentials: process.env.PWA_USE_CREDENTIALS === '1',
       includeAssets: ['icons/*.png'],
       manifest: {
         name: 'Chimp Treehouse',

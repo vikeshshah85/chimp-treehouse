@@ -733,6 +733,35 @@ for (const duo of [false, true]) {
   if (duo) await page.screenshot({ path: 'shots/check-stall.png' });
   await t.close();
 }
+{
+  // one child playing alone: the matching wand on the other side counts, and so does the picture in the speech bubble
+  const t = await open(true, { scene: 'manners', duo: false });
+  const { page } = t;
+  let farWorked = null, bubbleWorked = null, done = false;
+  for (let i = 0; i < 1200 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-please"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-please"]');
+    else if (await has('[data-test^="serve-"].nudge')) {
+      const id = await page.locator('[data-test^="serve-"].nudge').first().getAttribute('data-test');
+      if (id === 'serve-left-star') {
+        await tap(t, '[data-test="serve-right-star"]');
+        await page.waitForTimeout(150);
+        farWorked = await has('[data-test="serve-right-star"].settled');
+      } else {
+        await tap(t, '.want');
+        await page.waitForTimeout(150);
+        bubbleWorked = await has(`[data-test="${id}"].settled`);
+      }
+    } else if (await has('[data-test^="wand-"].nudge')) await tap(t, '[data-test^="wand-"].nudge');
+    await page.waitForTimeout(40);
+  }
+  ok('bubble stall, one player: the matching wand from the other side counts', done && farWorked === true, `(${farWorked})`);
+  ok('bubble stall: a tap on the picture in the visitor\'s speech bubble serves the right wand', done && bubbleWorked === true, `(${bubbleWorked})`);
+  await t.close();
+}
 // ---- S. the Cosy Den: told, then listened to, picture by picture; the cloud shrinks but never goes ----
 for (const duo of [false, true]) {
   const t = await open(true, { scene: 'feel', duo });
@@ -840,5 +869,21 @@ for (const duo of [false, true]) {
   const after = await page.evaluate(() => !document.querySelector('[data-test="mirror"]'));
   ok('sunny window: with the mirror switched on, a round mirror shows while the child smiles, then goes', r.done && r.mirror && after, `(${JSON.stringify({ done: r.done, mirror: r.mirror, after })})`);
   await cam.close();
+}
+// ---- U. the treehouse list is read aloud once per session; after that only if nobody chooses ----
+{
+  const t = await open(false, { scene: 'hub', duo: false });
+  const { page } = t;
+  const said = (id) => page.evaluate((id) => window.__plays.filter((s) => s.includes(`/${id}.mp3`)).length, id);
+  await page.waitForFunction(() => window.__plays.some((s) => s.includes('/hub.kind.mp3')), null, { timeout: 20000 });
+  ok('treehouse: on the first visit the places are named aloud', (await said('hub.sorry')) === 1);
+  await page.evaluate(() => window.__game.go('hub'));
+  await page.waitForTimeout(5500);
+  const early = await said('hub.sorry');
+  const wiggling = await page.locator('.place.nudge').count();
+  ok('treehouse: on a later visit they just wiggle after a short question', early === 1 && wiggling >= 6 && (await said('hub.where')) >= 1, `(named ${early} time, ${wiggling} wiggling)`);
+  await page.waitForFunction(() => window.__plays.filter((s) => s.includes('/hub.sorry.mp3')).length >= 2, null, { timeout: 15000 }).catch(() => {});
+  ok('treehouse: and are named again if nobody chooses', (await said('hub.sorry')) === 2);
+  await t.close();
 }
 await browser.close();

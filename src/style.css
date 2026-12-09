@@ -353,7 +353,8 @@ body.portrait #rotate { display: flex; }
 /* what a visitor is asking for, shown in a speech bubble beside them */
 .want { position: absolute; width: 112px; height: 100px; display: grid; place-items: center; background: #fff; border: 6px solid #7fd6e8; border-radius: 50px 50px 50px 12px; box-shadow: 0 6px 0 rgba(0, 0, 0, .14); z-index: 9; pointer-events: none; }
 .want.right { border-radius: 50px 50px 12px 50px; }
-.bubble { position: absolute; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 0 0 2px rgba(40, 90, 140, .18); background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .98) 0 14%, rgba(255, 255, 255, .42) 15% 100%); z-index: 11; pointer-events: none; animation: bubble 2.4s ease-out forwards; }
+/* a bubble takes its colour from `color`: a clear rim, a faint tint, a bright glint, and a soft dark edge so it shows on snow and sky alike */
+.bubble { position: absolute; border-radius: 50%; border: 6px solid currentColor; box-shadow: 0 0 0 2px rgba(30, 70, 120, .3), inset 0 0 0 3px rgba(255, 255, 255, .75); background: radial-gradient(circle at 32% 30%, #fff 0 15%, rgba(255, 255, 255, .5) 16% 100%); z-index: 11; pointer-events: none; animation: bubble 2.4s ease-out forwards; }
 @keyframes bubble { 0% { transform: translate(0, 0) scale(.3); opacity: 0; } 15% { opacity: 1; transform: translate(calc(var(--drift, 0px) * .2), -30px) scale(1); } 100% { transform: translate(var(--drift, 0px), -300px) scale(1.1); opacity: 0; } }
 
 /* ---------- the cosy den ---------- */
@@ -372,7 +373,7 @@ body.portrait #rotate { display: flex; }
 /* the sheet folded over the top edge, so it reads as bedding */
 .quilt::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 30px; background: #fff; border-radius: 0 0 50% 50% / 0 0 100% 100%; box-shadow: 0 3px 0 rgba(0, 0, 0, .08); }
 .happy-thought { position: relative; width: 130px; height: 130px; }
-.happy-thought .e-heart { position: absolute; left: 44px; top: 26px; }
+.happy-thought .e-happy { position: absolute; left: 42px; top: 24px; }
 .quilt.over { height: 100%; }
 .quilt.down { height: 12%; opacity: 0; }
 .thought { width: 156px; height: 156px; border-radius: 50%; background: #fff; border: 8px solid #fff; box-shadow: 0 8px 0 rgba(0, 0, 0, .16), 0 0 0 4px #c9e9ff; overflow: hidden; z-index: 9; transition: transform .5s ease-out, opacity .5s; }
