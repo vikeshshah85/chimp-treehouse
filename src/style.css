@@ -356,6 +356,37 @@ body.portrait #rotate { display: flex; }
 .bubble { position: absolute; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 0 0 2px rgba(40, 90, 140, .18); background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .98) 0 14%, rgba(255, 255, 255, .42) 15% 100%); z-index: 11; pointer-events: none; animation: bubble 2.4s ease-out forwards; }
 @keyframes bubble { 0% { transform: translate(0, 0) scale(.3); opacity: 0; } 15% { opacity: 1; transform: translate(calc(var(--drift, 0px) * .2), -30px) scale(1); } 100% { transform: translate(var(--drift, 0px), -300px) scale(1.1); opacity: 0; } }
 
+/* ---------- the cosy den ---------- */
+.feel-cloud { position: absolute; left: 50%; bottom: 96%; width: 440px; height: 210px; margin-left: -220px; pointer-events: none; transform-origin: 50% 100%; transition: transform .7s ease-in-out, opacity .7s; z-index: 2; }
+/* it stirs a little, so it reads as a mood and not as a rock */
+.feel-cloud svg { animation: wobble 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+/* a picture that has been told travels in a speech bubble; one that has been heard settles down small */
+.told { background: #fff; border-radius: 50%; box-shadow: 0 6px 0 rgba(0, 0, 0, .14), 0 0 0 6px #7fd6e8; }
+.heard { transform: scale(.72); transition: transform .3s; box-shadow: 0 4px 0 rgba(0, 0, 0, .12), 0 0 0 6px #58c96b; }
+
+/* ---------- the sunny window ---------- */
+.morning-grey { inset: 0; background: #56658a; mix-blend-mode: multiply; opacity: .5; transition: opacity 1s; pointer-events: none; z-index: 1; }
+/* the quilt: up to the chin when grumpy, over the head for the chimp's idea, dropped when it gets up */
+.quilt { position: absolute; left: -9%; right: -9%; bottom: -3%; height: 58%; border-radius: 50% 50% 22px 22px / 46% 46% 22px 22px; border: 6px solid #fff; pointer-events: none; z-index: 2; transition: height .6s ease-in-out, opacity .5s; overflow: hidden;
+  background: conic-gradient(#c9b6f2 25%, #ffd9c2 0 50%, #bfe6c4 0 75%, #fff3d6 0) 0 0 / 76px 76px; box-shadow: 0 5px 0 rgba(0, 0, 0, .12); }
+/* the sheet folded over the top edge, so it reads as bedding */
+.quilt::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 30px; background: #fff; border-radius: 0 0 50% 50% / 0 0 100% 100%; box-shadow: 0 3px 0 rgba(0, 0, 0, .08); }
+.happy-thought { position: relative; width: 130px; height: 130px; }
+.happy-thought .e-heart { position: absolute; left: 44px; top: 26px; }
+.quilt.over { height: 100%; }
+.quilt.down { height: 12%; opacity: 0; }
+.thought { width: 156px; height: 156px; border-radius: 50%; background: #fff; border: 8px solid #fff; box-shadow: 0 8px 0 rgba(0, 0, 0, .16), 0 0 0 4px #c9e9ff; overflow: hidden; z-index: 9; transition: transform .5s ease-out, opacity .5s; }
+.thought img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.thought.popped { transform: scale(1.45); opacity: 0; }
+.smile-mirror { left: 500px; top: 150px; width: 280px; height: 280px; border-radius: 50%; overflow: hidden; border: 12px solid #ffc94a; box-shadow: 0 10px 0 rgba(0, 0, 0, .18), 0 0 0 8px #fff; background: #dff3ff; z-index: 21; pointer-events: none; }
+.smile-mirror video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+/* grown-ups: the happy-things pictures */
+.gu .tile { width: 84px; height: 84px; border-radius: 16px; border: 4px solid #cfc4ad; padding: 0; overflow: hidden; background: #fff; touch-action: manipulation; opacity: .4; position: relative; }
+.gu .tile.on { border-color: var(--jungle); opacity: 1; }
+.gu .tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.gu .tile.photo { opacity: 1; border-color: #58c96b; }
+.gu .tile.photo::after { content: '×'; position: absolute; right: 2px; top: -4px; font-size: 26px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+
 /* ---------- mission card ---------- */
 /* small enough to sit above the chimps' heads, so they can be seen celebrating */
 .mission { position: absolute; left: 240px; top: 150px; width: 800px; background: var(--cream); border-radius: 40px; border: 10px solid #fff; box-shadow: 0 10px 0 rgba(0, 0, 0, .2); padding: 16px 40px 20px; text-align: center; z-index: 30; }

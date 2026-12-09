@@ -134,9 +134,10 @@ const talkerFor = (line: string, actor: Actor) => (LINES[line]?.[0] === 'chimp' 
  * random order (sometimes the same one), so tapping the same spot again is not a way through.
  * After two unhelpful picks only the helpful cards are offered, so nobody is kept waiting long.
  * With two children, the game shows and says whose choice it is.
+ * `again` is the line that invites another try (a scene about a tender feeling can use a gentler one).
  * Returns the id of the helpful choice that was picked.
  */
-export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line = 'r.choose', top = 170): Promise<string> {
+export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line = 'r.choose', top = 170, again = 'r.again'): Promise<string> {
   // the helpful card must not always sit in the same place
   let order = choices.some((c) => c.bad) && Math.random() < 0.5 ? [...choices].reverse() : [...choices];
   let first = true;
@@ -158,7 +159,7 @@ export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line
       if (first && LINES[name]) await Promise.race([ctx.say(name), pick]);
     }
     const picked = await ctx.promptEach(
-      first ? line : 'r.again',
+      first ? line : again,
       order.map((c) => ({ line: c.line, targets: [map.get(c.id)!], by: talkerFor(c.line, actor) })),
       pick,
     );

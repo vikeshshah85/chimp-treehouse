@@ -1,13 +1,15 @@
 import { HAIR_STYLES, HAIRS, KidPuppet, SKINS, TOPS } from '../chars/kid';
 import { h } from '../core/dom';
+import { HAPPY, happyFile, MAX_PHOTOS, squarePhoto } from '../content/happy';
+import { enableCamera } from '../core/camera';
 import { enableMic, startRecording } from '../core/mic';
 import { go, type Ctx } from '../core/scene';
-import { type KidLook, persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
+import { delBlob, getBlob, type KidLook, persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
 import { BUILD } from '../core/update';
 
 const FEEL: Record<string, string> = { happy: 'Happy', sad: 'Sad', cross: 'Cross', worried: 'Worried', excited: 'Excited', tired: 'Tired' };
 const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a hug', hug: 'Have a hug', help: 'Help a grown-up' };
-const HABIT: Record<string, string> = { sorry: 'Said sorry', kind: 'Was kind', no: 'Accepted "no"', share: 'Shared or took turns', try: 'Tried something new', job: 'Did a job straight away', ask: 'Asked for help', manners: 'Said please and thank you', other: 'Looked after their chimp' };
+const HABIT: Record<string, string> = { sorry: 'Said sorry', kind: 'Was kind', no: 'Accepted "no"', share: 'Shared or took turns', try: 'Tried something new', job: 'Did a job straight away', ask: 'Asked for help', manners: 'Said please and thank you', feel: 'Told someone how they felt', smile: 'Found their smile', other: 'Looked after their chimp' };
 const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** The grown-ups' corner: set-up, play time, "I spotted...", feelings log and the words to use at home. */
@@ -18,6 +20,53 @@ export async function grownupsScene(ctx: Ctx) {
   let recorder: (() => Promise<Blob | null>) | null = null;
   let confirmReset = false;
   let micNote = '';
+  let camNote = '';
+  // photos a grown-up has added are kept on the tablet; these are their addresses while this page is open
+  const photoUrls = new Map<string, string>();
+  ctx.onEnd(() => photoUrls.forEach((u) => URL.revokeObjectURL(u)));
+  const showPhoto = (key: string) => {
+    if (!photoUrls.has(key)) {
+      photoUrls.set(key, '');
+      void getBlob(key).then((b) => {
+        if (b && ctx.alive) {
+          photoUrls.set(key, URL.createObjectURL(b));
+          render();
+        }
+      });
+    }
+    return photoUrls.get(key) ?? '';
+  };
+
+  /** One child's happy things: built-in pictures to switch on or off, and up to five photos of their own. */
+  const happyRow = (p: Profile) => {
+    const mine = (p.happy ??= { off: [], photos: [] });
+    const pick = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, 'data-test': `photo-${p.id}` }) as HTMLInputElement;
+    pick.addEventListener('change', async () => {
+      const file = pick.files?.[0];
+      if (!file) return;
+      const small = await squarePhoto(file);
+      if (!small || mine.photos.length >= MAX_PHOTOS) return;
+      const key = `happy-${p.id}-${Date.now()}`;
+      await putBlob(key, small);
+      mine.photos.push(key);
+      persist();
+      render();
+    });
+    return h(
+      'div',
+      { class: 'row', 'data-test': `happy-${p.id}` },
+      h('label', null, p.name),
+      ...HAPPY.map((t) => {
+        const on = !mine.off.includes(t.id);
+        return h('button', { class: `tile ${on ? 'on' : ''}`, title: t.label, 'aria-label': t.label, 'data-test': `happy-${p.id}-${t.id}`, onclick: () => { mine.off = on ? [...mine.off, t.id] : mine.off.filter((x) => x !== t.id); persist(); render(); } }, h('img', { src: happyFile(t.id), alt: t.label }));
+      }),
+      ...mine.photos.map((key) =>
+        h('button', { class: 'tile photo', title: 'Remove this photo', 'aria-label': 'Remove this photo', onclick: () => { mine.photos = mine.photos.filter((k) => k !== key); void delBlob(key); persist(); render(); } }, showPhoto(key) ? h('img', { src: showPhoto(key), alt: 'Your photo' }) : null),
+      ),
+      mine.photos.length < MAX_PHOTOS ? h('button', { class: 'b', onclick: () => pick.click() }, 'Add a photo') : null,
+      pick,
+    );
+  };
 
   const btn = (label: string, on: boolean, fn: () => void, cls = '') =>
     h('button', { class: `b ${on ? 'on' : ''} ${cls}`, onclick: () => { fn(); render(); } }, label);
@@ -124,6 +173,10 @@ export async function grownupsScene(ctx: Ctx) {
         if (save.settings.mic) { save.settings.mic = false; persist(); return; }
         void enableMic().then((ok) => { save.settings.mic = ok; micNote = ok ? '' : 'The microphone is blocked. Allow it in the browser settings and try again.'; persist(); render(); });
       }), h('span', { class: 'note' }, micNote || 'With the microphone on, shouting "Stop!" works as well as tapping the hand.')),
+      h('div', { class: 'row' }, h('label', null, 'Smile mirror'), btn(save.settings.mirror ? 'Camera on' : 'Camera off', save.settings.mirror, () => {
+        if (save.settings.mirror) { save.settings.mirror = false; persist(); return; }
+        void enableCamera().then((ok) => { save.settings.mirror = ok; camNote = ok ? '' : 'The camera is blocked. Allow it in the browser settings and try again.'; persist(); render(); });
+      }, '', ), h('span', { class: 'note' }, camNote || 'In the Sunny Window the children are asked to smile. With the camera on they see their own faces in a round mirror for a few seconds. Nothing is recorded, kept or sent. Prop the tablet up so it can see them.')),
       h('div', { class: 'row' }, h('label', null, 'Disco music'), btn(save.settings.music ? 'On' : 'Off', save.settings.music, () => { save.settings.music = !save.settings.music; persist(); })),
 
       h('h2', null, '3. I spotted…'),
@@ -142,6 +195,8 @@ export async function grownupsScene(ctx: Ctx) {
         h('tr', null, h('td', null, 'Something new feels scary'), h('td', null, '“Just a little try. I’ll come with you.” And afterwards, whatever they thought of it: “Now you know.”')),
         h('tr', null, h('td', null, 'Something is too hard'), h('td', null, '“Have a try. Then ask: can you help me, please?”')),
         h('tr', null, h('td', null, 'They want something'), h('td', null, '“What are the words?” (“Please can I have one?” and then “Thank you.”)')),
+        h('tr', null, h('td', null, 'A big feeling is stuck inside'), h('td', null, '“Can you tell me about it?” Listen first; then say what you heard (“you felt left out”).')),
+        h('tr', null, h('td', null, 'A grumpy mood'), h('td', null, '“What’s one thing you like?” (not “smile!”)')),
         h('tr', null, h('td', null, 'A job has to be done'), h('td', null, '“First the job, then the fun.”')),
         h('tr', null, h('td', null, 'You have said no'), h('td', null, '“A little grumble… now stop. No means no. What’s your new plan?”')),
       ),
@@ -157,6 +212,10 @@ export async function grownupsScene(ctx: Ctx) {
 
       h('p', null, 'For please and thank you: say them to the children too; a quiet “what are the words?” works better than refusing; and notice a thank you said to somebody outside the family. If you count thank-yous for a day as a game, count them together, never one child against the other.'),
 
+      h('p', null, 'For talking about feelings: make a regular time to ask (“how did your chimp feel today?”), listen before fixing, and expect to hear about the same thing more than once. Drawing it first can make it easier to say. Telling does not have to fix the problem; in the game the balloon stays lost and the chimp still feels a bit better.'),
+
+      h('p', null, 'For smiling: this one is for a grumpy mood, never for real sadness. When they are sad, listen and give it time. For grumpy, help them think of something they like; the smile follows by itself. Making a happiness list together helps (see “Happy things” below).'),
+
       h('h2', null, '5. How their chimps have been feeling'),
       h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '60px' } }, ...save.profiles.map(feelTable)),
 
@@ -164,7 +223,11 @@ export async function grownupsScene(ctx: Ctx) {
       h('p', { class: 'note' }, 'What each child chose to do after the last few sessions.'),
       ...save.profiles.map((p) => h('p', null, h('b', null, `${p.name}: `), p.plans.slice(-5).reverse().map((pl) => `${PLAN[pl.plan] ?? pl.plan} (${day(pl.t)})`).join(', ') || 'Nothing yet.')),
 
-      h('h2', null, '7. About'),
+      h('h2', null, '7. Happy things'),
+      h('p', null, 'In the Sunny Window a grumpy chimp thinks of five things it likes. Tap a picture to switch it off for a child who does not care for it. You can also add up to five photos for each child of things they really love (a toy, a book, a pet, a person, a place): those are used first. Photos stay on this tablet and are never sent anywhere. Tap a photo to remove it.'),
+      ...save.profiles.map(happyRow),
+
+      h('h2', null, '8. About'),
       h('p', null, `Version: ${BUILD}. The game updates itself when the tablet is online and on the start screen.`),
       h('p', { class: 'note' }, 'Chimp Treehouse is a private family game inspired by the ideas in “My Hidden Chimp” by Prof Steve Peters. It is not made or endorsed by the author or publisher. Picture icons: Twemoji (CC-BY 4.0).'),
       h('div', { class: 'row' }, btn(confirmReset ? 'Tap again to erase everything' : 'Start again from scratch', false, () => {

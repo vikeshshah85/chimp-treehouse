@@ -16,6 +16,8 @@ export interface Profile {
   plays: Record<string, number>;
   /** when each habit was last played, so the treehouse can point out a place not played this week */
   last?: Record<string, number>;
+  /** happy thoughts for the Sunny Window: built-in pictures a grown-up has switched off, and their own photos (kept on this tablet) */
+  happy?: { off: string[]; photos: string[] };
   feelings: { t: number; f: string }[];
   spotted: Spotted[];
   plans: { t: number; plan: string }[];
@@ -25,7 +27,7 @@ export interface Save {
   v: 1;
   setup: boolean;
   profiles: [Profile, Profile];
-  settings: { minutes: number; lock: boolean; mic: boolean; music: boolean };
+  settings: { minutes: number; lock: boolean; mic: boolean; music: boolean; mirror: boolean };
   lockedUntil: number;
   sessions: { t: number; who: PlayerId[]; mins: number }[];
   /** how many times two players have chosen a place together: they take turns to choose */
@@ -57,7 +59,7 @@ function blank(): Save {
     v: 1,
     setup: false,
     profiles: [blankProfile('p1'), blankProfile('p2')],
-    settings: { minutes: 15, lock: true, mic: false, music: true },
+    settings: { minutes: 15, lock: true, mic: false, music: true, mirror: false },
     lockedUntil: 0,
     sessions: [],
   };

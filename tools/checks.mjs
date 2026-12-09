@@ -612,7 +612,7 @@ for (const duo of [false, true]) {
 }
 // ---- P. the treehouse ladder: upstairs and back, the same child still choosing ----
 {
-  const t = await open(false, { scene: 'hub', duo: true, chooser: 1, last: [{ ask: 0, manners: 0 }, {}] });
+  const t = await open(false, { scene: 'hub', duo: true, chooser: 1, last: [{ ask: 0, manners: 0, feel: 0, smile: 0 }, {}] });
   const { page } = t;
   await page.waitForSelector('[data-test="ladder"]');
   await page.waitForTimeout(2600);
@@ -628,7 +628,7 @@ for (const duo of [false, true]) {
     hat: !!document.querySelector('[data-test="chimp-p2"] .hat'),
     chooser: window.__game.save.chooser,
   }));
-  ok('treehouse: up the ladder are the newer places, on the same child\'s half, and it is still that child\'s turn', up.places === 'ask,manners' && up.onHalf && up.apart && up.hat && up.chooser === 1, `(${JSON.stringify(up)})`);
+  ok('treehouse: up the ladder are the newer places, on the same child\'s half, and it is still that child\'s turn', up.places === 'ask,manners,feel,smile' && up.onHalf && up.apart && up.hat && up.chooser === 1, `(${JSON.stringify(up)})`);
   await page.screenshot({ path: 'shots/check-hub-up.png' });
   await tap(t, '[data-test="ladder"]');
   await page.waitForSelector('[data-test="place-sorry"]', { timeout: 8000 });
@@ -732,5 +732,113 @@ for (const duo of [false, true]) {
   ok(`bubble stall, ${who}: every child is invited to say please and thank you`, [...cues].sort().join('|') === want.join('|'), `(${cues.join(', ')})`);
   if (duo) await page.screenshot({ path: 'shots/check-stall.png' });
   await t.close();
+}
+// ---- S. the Cosy Den: told, then listened to, picture by picture; the cloud shrinks but never goes ----
+for (const duo of [false, true]) {
+  const t = await open(true, { scene: 'feel', duo });
+  const { page } = t;
+  let toldSide = null, heardSide = null, owl = false, done = false, start = null;
+  await page.evaluate(() => {
+    window.__cues = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains('say-cue') && window.__cues.push(parseFloat(n.style.left) < 640 ? 'left' : 'right')))).observe(document.body, { childList: true, subtree: true });
+  });
+  const cloud = () => page.evaluate(() => { const c = document.querySelector('.feel-cloud'); if (!c) return null; const m = /scale\(([\d.]+)\)/.exec(c.style.transform); return { scale: m ? Number(m[1]) : 1, opacity: c.style.opacity === '' ? 1 : Number(c.style.opacity) }; });
+  for (let i = 0; i < 1200 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-tell"]:not(.dim):not(.chosen)')) { start ??= await cloud(); await tap(t, '[data-test="card-tell"]'); }
+    else if (await has('[data-test^="tell-"].nudge')) {
+      const at = await page.locator('[data-test^="tell-"].nudge').first().evaluate((el) => ({ x: el.offsetLeft + 65, told: el.classList.contains('told') }));
+      if (at.told) heardSide = (heardSide ?? true) && at.x > 640; else toldSide = (toldSide ?? true) && at.x < 640;
+      await tap(t, '[data-test^="tell-"].nudge');
+    } else if (await has('[data-test="owl"].nudge')) { owl = true; await tap(t, '[data-test="owl"]'); }
+    await page.waitForTimeout(40);
+  }
+  const end = await cloud();
+  const cues = await page.evaluate(() => window.__cues);
+  const who = duo ? 'two players' : 'one player';
+  ok(`cosy den, ${who}: plays to the end, and Nana Owl is told as well`, done && owl && toldSide === true, `(${JSON.stringify({ done, owl, toldSide })})`);
+  ok(`cosy den, ${who}: the cloud gets smaller and paler but is still there at the end`, !!start && !!end && start.scale === 1 && end.scale < 0.6 && end.scale > 0.2 && end.opacity > 0.3, `(${JSON.stringify({ start, end })})`);
+  if (duo) ok('cosy den, two players: each picture that is told lands on the listener\'s side, and waits for the listener\'s tap', heardSide === true);
+  ok(`cosy den, ${who}: the child whose chimp is sad is invited to say "Can I talk to you?"`, cues.join(',') === 'left', `(${cues.join(',')})`);
+  await t.close();
+}
+
+// ---- T. the Sunny Window: five happy thoughts, a grown-up's choices and photos, and the mirror only when switched on ----
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAHElEQVR4nGN8FmDDQA3ARBVTRg0aNWjUoBFsEADj0AGSPHOlMQAAAABJRU5ErkJggg==', 'base64');
+async function playSmile(t, watch) {
+  const { page } = t;
+  let done = false, pics = null, grey0 = null, mirror = false;
+  for (let i = 0; i < 1200 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    grey0 ??= await page.evaluate(() => { const g = document.querySelector('.morning-grey'); return g ? Number(getComputedStyle(g).opacity) : null; });
+    if (watch && !mirror) mirror = await has('[data-test="mirror"] video');
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-think"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-think"]');
+    else if (await has('[data-test^="thought-"].nudge')) {
+      pics ??= await page.evaluate(() => [...document.querySelectorAll('[data-test^="thought-"] img')].map((im) => im.getAttribute('src')));
+      await tap(t, '[data-test^="thought-"].nudge');
+    }
+    await page.waitForTimeout(watch ? 15 : 40);
+  }
+  const grey1 = await page.evaluate(() => Number(document.querySelector('.morning-grey').style.opacity));
+  return { done, pics, grey0, grey1, mirror };
+}
+for (const duo of [false, true]) {
+  const t = await open(true, { scene: 'smile', duo });
+  await t.page.evaluate(() => {
+    window.__cues = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains('say-cue') && window.__cues.push(n.textContent)))).observe(document.body, { childList: true, subtree: true });
+  });
+  const r = await playSmile(t, true);
+  const cues = await t.page.evaluate(() => window.__cues);
+  const who = duo ? 'two players' : 'one player';
+  ok(`sunny window, ${who}: five different happy thoughts, and the morning brightens as they are popped`, r.done && r.pics?.length === 5 && new Set(r.pics).size === 5 && r.pics.every((s) => s.includes('happy-')) && r.grey0 > 0.4 && r.grey1 === 0, `(${JSON.stringify({ pics: r.pics?.length, grey0: r.grey0, grey1: r.grey1 })})`);
+  ok(`sunny window, ${who}: every child is invited to smile, and there is no camera mirror unless a grown-up has switched it on`, cues.length === (duo ? 2 : 1) && cues.every((c) => c.includes('Smile')) && !r.mirror, `(${cues.join(',')}; mirror ${r.mirror})`);
+  await t.close();
+}
+{
+  // a grown-up switches some pictures off and adds a photo: the photo and the pictures left on are used
+  const t = await open(true, { scene: 'grownups', duo: false });
+  const { page } = t;
+  await page.waitForSelector('[data-test="happy-p1"]');
+  for (const id of ['dj', 'hero', 'ice', 'stage', 'sub']) await page.click(`[data-test="happy-p1-${id}"]`);
+  await page.setInputFiles('[data-test="photo-p1"]', { name: 'toy.png', mimeType: 'image/png', buffer: PNG });
+  await page.waitForSelector('[data-test="happy-p1"] .tile.photo img', { timeout: 8000 });
+  const saved = await page.evaluate(() => window.__game.save.profiles[0].happy);
+  ok('grown-ups: happy things can be switched off, and a photo added (kept on the tablet)', saved.off.length === 5 && saved.photos.length === 1 && (await page.locator('[data-test="happy-p2"] .tile.on').count()) === 7);
+  await page.locator('.gu').evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.screenshot({ path: 'shots/check-happy.png' });
+  await page.evaluate(() => window.__game.go('smile'));
+  const r = await playSmile(t, false);
+  const blobs = (r.pics ?? []).filter((s) => s.startsWith('blob:')).length;
+  const kept = (r.pics ?? []).filter((s) => /happy-(train|dress)\./.test(s)).length;
+  ok('sunny window: the child\'s own photo and the pictures left switched on are among the five', r.done && r.pics?.length === 5 && blobs === 1 && kept === 2, `(${JSON.stringify(r.pics)})`);
+  await t.close();
+}
+{
+  // with the mirror switched on (and a pretend camera), the children see a mirror while they smile
+  const cam = await chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : {}), args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const context = await cam.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, serviceWorkers: 'block', permissions: ['camera'] });
+  const page = await context.newPage();
+  await page.goto('http://localhost:4173/?fast');
+  await page.waitForFunction(() => window.__scene === 'start');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.setup = true;
+    g.save.settings.mirror = true;
+    g.save.profiles.forEach((p) => (p.met = true));
+    Object.assign(g.session, { players: [g.save.profiles[0]], startedAt: Date.now(), endsAt: Date.now() + 600000, active: true, checkedIn: true });
+    g.go('smile');
+  });
+  const centre = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const r = await playSmile({ page, centre }, true);
+  const after = await page.evaluate(() => !document.querySelector('[data-test="mirror"]'));
+  ok('sunny window: with the mirror switched on, a round mirror shows while the child smiles, then goes', r.done && r.mirror && after, `(${JSON.stringify({ done: r.done, mirror: r.mirror, after })})`);
+  await cam.close();
 }
 await browser.close();

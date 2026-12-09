@@ -93,7 +93,7 @@ export async function checkinScene(ctx: Ctx) {
 
 /**
  * The places. Each keeps its own spot, so a child who cannot read finds it by where it is.
- * Six are downstairs; the newer ones are upstairs, up the ladder (two more spots are kept for them).
+ * Six are downstairs; the four newer ones are upstairs, up the ladder.
  */
 const PLACES: { id: string; scene: string; pic: EmojiName; label: string; up?: boolean; slot: number }[] = [
   { id: 'sorry', scene: 'sorry', pic: 'bricks', label: 'Sorry', slot: 0 },
@@ -104,6 +104,9 @@ const PLACES: { id: string; scene: string; pic: EmojiName; label: string; up?: b
   { id: 'job', scene: 'job', pic: 'teddy', label: 'Jobs', slot: 5 },
   { id: 'ask', scene: 'ask', pic: 'kite', label: 'Help', up: true, slot: 0 },
   { id: 'manners', scene: 'manners', pic: 'bubbles', label: 'Please', up: true, slot: 1 },
+  { id: 'feel', scene: 'feel', pic: 'balloon', label: 'Tell', up: true, slot: 2 },
+  // (a smiling face, not a sun: the treehouse sky has a sun of its own, and children tapped that instead)
+  { id: 'smile', scene: 'smile', pic: 'happy', label: 'Smile', up: true, slot: 3 },
 ];
 /** Every habit that has a place (and so a "spotted in real life" line). */
 export const HABITS = PLACES.map((p) => p.id);
