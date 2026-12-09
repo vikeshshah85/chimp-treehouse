@@ -43,13 +43,12 @@ import broom from '@twemoji/svg/1f9f9.svg?url';
 import puzzle from '@twemoji/svg/1f9e9.svg?url';
 import yum from '@twemoji/svg/1f60b.svg?url';
 import yuck from '@twemoji/svg/1f616.svg?url';
-import sparkles from '@twemoji/svg/2728.svg?url';
 import { h } from '../core/dom';
 
 export const EMOJI = {
   happy, sad, cross, worried, excited, tired, apple, basket, ball, paint, biscuit, heart, picture, book, bricks,
   crayon, tree, cuddle, hide, run, hand, lock, tick, star, slide, lamp, moon, flower, teddy, cook, family, music, thumb,
-  train, hourglass, cap, footprints, kiwi, splash, frogface, broom, puzzle, yum, yuck, sparkles,
+  train, hourglass, cap, footprints, kiwi, splash, frogface, broom, puzzle, yum, yuck,
 } as const;
 export type EmojiName = keyof typeof EMOJI;
 

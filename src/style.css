@@ -324,7 +324,8 @@ body.portrait #rotate { display: flex; }
 
 /* ---------- treehouse: a place nobody here has played this week ---------- */
 /* (it takes touches, so a child who taps the sparkle has chosen the place it sits on) */
-.place .fresh { position: absolute; right: -6px; top: -16px; width: 64px; height: 64px; pointer-events: auto; filter: drop-shadow(0 3px 0 rgba(120, 70, 0, .35)); animation: twinkle 2.6s ease-in-out infinite; }
+.place .fresh { position: absolute; right: -6px; top: -16px; width: 64px; height: 64px; pointer-events: auto; filter: drop-shadow(0 3px 0 rgba(90, 50, 0, .4)); animation: twinkle 2.6s ease-in-out infinite; }
+.place .fresh svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* two players: six places share half the screen, so each is a little smaller */
 .place.half .pic { width: 136px; height: 136px; }
 .place.half .label { font-size: 28px; }

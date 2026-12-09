@@ -1,6 +1,6 @@
 import { backdrop, emoji, type EmojiName } from '../art/emoji';
 import type { Mood } from '../chars/chimp';
-import { h } from '../core/dom';
+import { h, svg } from '../core/dom';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { getBlob, notPlayedThisWeek, persist, save, session, sessionProgress, timeLeft } from '../core/store';
@@ -106,6 +106,21 @@ const ROW = (k: number): [number, number] => [32 + 208 * k, 366];
 /** Two players: three by two on the chooser's half (the left half here; the right half mirrors it). */
 const GRID = (k: number, right: boolean): [number, number] => [[24, 220, 416][k % 3] + (right ? 664 : 0), k < 3 ? 128 : 344];
 
+/**
+ * The sparkle: a big and a small four-pointed star, bright pink with a gold edge. Pink is in none
+ * of the treehouse picture, so it stays clear over the leaves, the trunk and the yellow door.
+ */
+function sparkle() {
+  const star = (cx: number, cy: number, r: number) =>
+    Array.from({ length: 8 }, (_, k) => {
+      const a = (k * Math.PI) / 4 - Math.PI / 2;
+      const d = k % 2 ? r * 0.36 : r;
+      return `${(cx + d * Math.cos(a)).toFixed(1)},${(cy + d * Math.sin(a)).toFixed(1)}`;
+    }).join(' ');
+  return svg(`<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="#ff3d9a" stroke="#ffc21a" stroke-width="10" stroke-linejoin="round" paint-order="stroke">
+    <polygon points="${star(44, 56, 42)}"/><polygon points="${star(82, 20, 18)}"/></g></svg>`);
+}
+
 let welcomed = 0;
 
 /** The treehouse: choose where to play. The sun shows how much playtime is left. */
@@ -152,7 +167,7 @@ export async function hubScene(ctx: Ctx) {
     // a nudge: nothing is hidden, counted or said, and it goes once the place has been played.
     if (notPlayedThisWeek(players, pl.id)) {
       b.dataset.fresh = '1';
-      b.append(emoji('sparkles', 58, 'fresh'));
+      b.append(h('div', { class: 'fresh' }, sparkle()));
     }
     ctx.root.append(b);
     return b;
