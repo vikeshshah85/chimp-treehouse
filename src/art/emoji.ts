@@ -54,12 +54,15 @@ import balloon from '@twemoji/svg/1f388.svg?url';
 import wind from '@twemoji/svg/1f4a8.svg?url';
 import ear from '@twemoji/svg/1f442.svg?url';
 import thought from '@twemoji/svg/1f4ad.svg?url';
+import think from '@twemoji/svg/1f914.svg?url';
+import banana from '@twemoji/svg/1f34c.svg?url';
+import storybook from '@twemoji/svg/1f4d6.svg?url';
 import { h } from '../core/dom';
 
 export const EMOJI = {
   happy, sad, cross, worried, excited, tired, apple, basket, ball, paint, biscuit, heart, picture, book, bricks,
   crayon, tree, cuddle, hide, run, hand, lock, tick, star, slide, lamp, moon, flower, teddy, cook, family, music, thumb,
-  train, hourglass, cap, footprints, kiwi, splash, frogface, broom, puzzle, yum, yuck, kite, speech, fist, ladder, bubbles, together, strong, balloon, wind, ear, thought,
+  train, hourglass, cap, footprints, kiwi, splash, frogface, broom, puzzle, yum, yuck, kite, speech, fist, ladder, bubbles, together, strong, balloon, wind, ear, thought, think, banana, storybook,
 } as const;
 export type EmojiName = keyof typeof EMOJI;
 

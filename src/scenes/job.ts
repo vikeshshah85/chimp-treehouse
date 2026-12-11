@@ -259,9 +259,9 @@ export async function jobScene(ctx: Ctx) {
   await ctx.say('j.done');
   players.forEach((p) => notePlay(p, 'job'));
   await missionCard(ctx, 'mission.job', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'broom', word: 'Job first' },
-    { pic: 'music', word: 'Then fun' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'broom', word: 'Job first', say: 'ms.job.2' },
+    { pic: 'music', word: 'Then fun', say: 'ms.job.3' },
   ]);
   go('disco');
 }

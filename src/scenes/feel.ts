@@ -196,9 +196,9 @@ export async function feelScene(ctx: Ctx) {
   void size;
   players.forEach((p) => notePlay(p, 'feel'));
   await missionCard(ctx, 'mission.feel', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'speech', word: 'Tell' },
-    { pic: 'ear', word: 'Listen' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'speech', word: 'Tell', say: 'ms.feel.2' },
+    { pic: 'ear', word: 'Listen', say: 'ms.feel.3' },
   ]);
   go('disco');
 }

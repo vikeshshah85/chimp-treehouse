@@ -7,6 +7,7 @@ import { getBlob, notPlayedThisWeek, persist, save, session, sessionProgress, ti
 import { FAST, playBlob } from '../core/voice';
 import { grownButton } from '../ui/grown';
 import { banners, makeChimp, sparkles, zoneOf } from '../ui/parts';
+import { type Actor, hugStep, markStep, pickStep, STEPS } from '../ui/routine';
 
 const FEELINGS: { id: string; pic: EmojiName; mood: Mood; word: string }[] = [
   { id: 'happy', pic: 'happy', mood: 'joy', word: 'happy' },
@@ -15,6 +16,13 @@ const FEELINGS: { id: string; pic: EmojiName; mood: Mood; word: string }[] = [
   { id: 'worried', pic: 'worried', mood: 'scared', word: 'worried' },
   { id: 'excited', pic: 'excited', mood: 'excited', word: 'excited' },
   { id: 'tired', pic: 'tired', mood: 'sleepy', word: 'tired' },
+];
+
+/** What helps a chimp that is sad, cross or worried: all good choices, all things to do for real. */
+const HELPS: { id: string; pic: EmojiName; line: string }[] = [
+  { id: 'cuddle', pic: 'cuddle', line: 'ck.c.cuddle' },
+  { id: 'tell', pic: 'speech', line: 'ck.c.tell' },
+  { id: 'breath', pic: 'wind', line: 'ck.c.breath' },
 ];
 
 /** "How is your chimp feeling today?" Naming the feeling is the first skill. */
@@ -67,6 +75,24 @@ export async function checkinScene(ctx: Ctx) {
   }
   await ctx.wait(400);
 
+  // A sad, cross or worried chimp gets a short Stop, Hug, Choose straight away: a hug, then
+  // something that helps in real life. Every choice is a good one.
+  const upset = players.map((p, i) => ({ p, i })).filter(({ i }) => ['sad', 'cross', 'worried'].includes(picked[i]));
+  if (upset.length) {
+    faces.forEach((list) => list.forEach((b) => b.remove()));
+    const actors: Actor[] = upset.map(({ p, i }) => ({ p, chimp: chimps[i], ux: cols[i] + 320, human: true }));
+    markStep(ctx, 'stop');
+    actors.forEach((a) => a.chimp.el.classList.add('frozen'));
+    await ctx.say('ck.help');
+    await hugStep(ctx, actors);
+    markStep(ctx, 'choose');
+    await pickStep(ctx, actors, HELPS, 'ck.choose', 150);
+    markStep(ctx, 'done');
+    actors.forEach((a) => a.chimp.setMood('calm'));
+    await ctx.say('ck.done');
+    await ctx.wait(400);
+  }
+
   // Anything a grown-up spotted in real life since last time?
   const fresh = players.flatMap((p, i) => p.spotted.filter((s) => !s.shown).slice(0, 3).map((s) => ({ p, i, s })));
   if (fresh.length) {
@@ -110,12 +136,20 @@ const PLACES: { id: string; scene: string; pic: EmojiName; label: string; up?: b
 ];
 /** Every habit that has a place (and so a "spotted in real life" line). */
 export const HABITS = PLACES.map((p) => p.id);
+/**
+ * Upstairs also has the storybook (the "Meet your chimp" story again, with the mirror screen at
+ * the end) and the Stop, Hug, Choose poster (just the mirror screen). They are not places: using
+ * them does not pass the hat, and they never sparkle.
+ */
+const EXTRAS: { id: string; scene: string; params?: unknown; pic: EmojiName | 'trio'; label: string; slot: number }[] = [
+  { id: 'practice', scene: 'practice', pic: 'trio', label: 'Do it', slot: 4 },
+  { id: 'story', scene: 'meet', params: { story: true }, pic: 'storybook', label: 'Story', slot: 5 },
+];
 
-/** One player: a single row across the screen, above the chimp (six downstairs, four upstairs). */
-const ROW = (k: number, up: boolean): [number, number] => (up ? [136 + 272 * k, 366] : [32 + 208 * k, 366]);
-/** Two players: on the chooser's half (the left half here; the right half mirrors it), in two rows. */
-const GRID = (k: number, up: boolean, right: boolean): [number, number] =>
-  up ? [[100, 364][k % 2] + (right ? 664 : 0), k < 2 ? 128 : 344] : [[24, 220, 416][k % 3] + (right ? 664 : 0), k < 3 ? 128 : 344];
+/** One player: a single row of six across the screen, above the chimp (on both floors). */
+const ROW = (k: number): [number, number] => [32 + 208 * k, 366];
+/** Two players: on the chooser's half (the left half here; the right half mirrors it), in two rows of three. */
+const GRID = (k: number, right: boolean): [number, number] => [[24, 220, 416][k % 3] + (right ? 664 : 0), k < 3 ? 128 : 344];
 /** The ladder between downstairs and upstairs: always in the bottom corner of the chooser's side. */
 const LADDER = (turn: number): [number, number] => [turn === 0 ? 28 : 1076, 596];
 
@@ -175,11 +209,16 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
   // screen, and the chooser's chimp wears the turn hat. (The screen cannot tell whose finger it is,
   // so this is still a rule the children keep; the layout makes it easy to keep.)
   const turn = players.length === 2 ? (save.chooser ?? 0) % 2 : -1;
-  const here = PLACES.filter((pl) => !!pl.up === up);
-  const fresh = (pl: { id: string }) => notPlayedThisWeek(players, pl.id);
+  const here: { id: string; scene: string; params?: unknown; pic: EmojiName | 'trio'; label: string; slot: number; extra?: boolean }[] = [
+    ...PLACES.filter((pl) => !!pl.up === up),
+    ...(up ? EXTRAS.map((x) => ({ ...x, extra: true })) : []),
+  ];
+  const fresh = (pl: { id: string; extra?: boolean }) => !pl.extra && notPlayedThisWeek(players, pl.id);
   const places = here.map((pl) => {
-    const b = h('button', { class: 'place tappable pop-in', 'data-test': `place-${pl.id}` }, h('div', { class: 'pic' }, emoji(pl.pic, turn < 0 ? 96 : 88)), h('div', { class: 'label' }, pl.label));
-    const [x, y] = turn < 0 ? ROW(pl.slot, up) : GRID(pl.slot, up, turn === 1);
+    const size = turn < 0 ? 96 : 88;
+    const pic = pl.pic === 'trio' ? h('div', { class: 'pic trio' }, ...STEPS.map((st) => emoji(st.pic, Math.round(size * 0.5)))) : h('div', { class: 'pic' }, emoji(pl.pic, size));
+    const b = h('button', { class: 'place tappable pop-in', 'data-test': `place-${pl.id}` }, pic, h('div', { class: 'label' }, pl.label));
+    const [x, y] = turn < 0 ? ROW(pl.slot) : GRID(pl.slot, turn === 1);
     b.style.left = `${x}px`;
     b.style.top = `${y}px`;
     if (turn >= 0) b.classList.add('half');
@@ -205,7 +244,7 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
   // Beside the "Up" ladder are small pictures of the places it leads to, so a child looking for
   // the kite can see where it is without being able to read.
   if (!up) {
-    const minis = h('div', { class: `minis ${lx > 640 ? 'l' : 'r'}` }, ...PLACES.filter((pl) => pl.up).map((pl) => h('span', null, emoji(pl.pic, 34))));
+    const minis = h('div', { class: `minis ${lx > 640 ? 'l' : 'r'}` }, ...PLACES.filter((pl) => pl.up).map((pl) => h('span', null, emoji(pl.pic, 34))), h('span', null, emoji('storybook', 34)));
     ladder.append(minis);
   }
   // The treehouse picture has a ladder of its own (and upstairs, a hatch). A child who taps that
@@ -306,12 +345,12 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
     await ctx.wait(250);
     return go('hub', { up: !up });
   }
-  if (chooser) {
+  if (chooser && !here[i].extra) {
     save.chooser = (save.chooser ?? 0) + 1;
     persist();
   }
   [...places, ladder].forEach((b, idx) => idx !== i && b.classList.add('fade-out'));
   chimps.forEach((c) => c.setMood('joy'));
   await ctx.say(`hub.${here[i].id}`);
-  go(here[i].scene);
+  go(here[i].scene, here[i].params);
 }

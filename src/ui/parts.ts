@@ -7,7 +7,7 @@ import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { toStage } from '../core/stage';
 import { type Profile, session } from '../core/store';
-import { lineText } from '../core/voice';
+import { hideCaptions, lineText } from '../core/voice';
 
 /** The part of the screen that belongs to one player. */
 export interface Zone { x0: number; x1: number; cx: number }
@@ -198,15 +198,21 @@ export function homeButton(ctx: Ctx) {
   return b;
 }
 
-/** The real-life mission shown to the grown-up and children at the end of a habit. */
-export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiName; word: string }[]) {
+/**
+ * The real-life mission shown to the grown-up and children at the end of a habit.
+ * The words are on the card, so the caption at the top stays hidden while it is read: the voice
+ * goes through the steps one at a time, and each picture lights up as its step is said. The
+ * sentence at the bottom is small, for the grown-up. The tick comes last.
+ */
+export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiName; word: string; say: string }[]) {
   const text = lineText(line).replace(/^Real-life mission\.\s*/, '');
+  const stepEls = steps.map((s) => h('div', { class: 'step' }, emoji(s.pic, 96), s.word));
   const card = h(
     'div',
-    { class: 'mission pop-in' },
+    { class: 'mission in-turn pop-in', 'data-test': 'mission' },
     h('h2', null, 'REAL-LIFE MISSION'),
-    h('div', { class: 'steps' }, ...steps.map((s) => h('div', { class: 'step' }, emoji(s.pic, 84), s.word))),
-    h('p', null, text),
+    h('div', { class: 'steps' }, ...stepEls),
+    h('p', { class: 'for-grownups' }, text),
   );
   ctx.root.append(card);
   // the mission is for the real children, so they stand beside it cheering
@@ -220,12 +226,26 @@ export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiNam
     return k;
   });
   sfx.chime();
+  // The steps are said first, each picture lighting up as it is said, with nothing else to tap.
+  // Only then do the tick and "Tap the tick" appear.
+  hideCaptions(true);
+  const showCaptions = () => hideCaptions(false);
+  const off = ctx.onEnd(showCaptions);
+  await ctx.say('mission.intro');
+  for (const [i, s] of steps.entries()) {
+    stepEls[i].classList.add('lit', 'now');
+    sfx.pop();
+    await ctx.say(s.say);
+    stepEls[i].classList.remove('now');
+    await ctx.wait(300);
+  }
+  showCaptions();
+  off();
   const tick = tickButton(640, 650);
   tick.style.zIndex = '31';
+  tick.classList.add('pop-in');
   ctx.root.append(tick);
-  // the tick works from the start; the mission is said once, and the short line is the one that repeats
   const tapped = ctx.tap(tick);
-  await Promise.race([ctx.say(line), tapped]);
   await ctx.prompt('r.tick', [tick], tapped);
   sfx.pop();
   card.remove();

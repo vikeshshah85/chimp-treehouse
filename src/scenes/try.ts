@@ -297,9 +297,9 @@ export async function tryScene(ctx: Ctx) {
   await ctx.say('t.done');
   players.forEach((p) => notePlay(p, 'try'));
   await missionCard(ctx, 'mission.try', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'footprints', word: 'Little try' },
-    { pic: 'thumb', word: 'Try again' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'footprints', word: 'Little try', say: 'ms.try.2' },
+    { pic: 'thumb', word: 'Try again', say: 'ms.try.3' },
   ]);
   go('disco');
 }

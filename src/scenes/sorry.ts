@@ -242,9 +242,9 @@ export async function sorryScene(ctx: Ctx) {
   await ctx.say('s.done');
   players.forEach((p) => notePlay(p, 'sorry'));
   await missionCard(ctx, 'mission.sorry', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'heart', word: 'Sorry' },
-    { pic: 'bricks', word: 'Put it right' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'heart', word: 'Sorry', say: 'ms.sorry.2' },
+    { pic: 'bricks', word: 'Put it right', say: 'ms.sorry.3' },
   ]);
   go('disco');
 }

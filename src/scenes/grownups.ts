@@ -173,10 +173,10 @@ export async function grownupsScene(ctx: Ctx) {
         if (save.settings.mic) { save.settings.mic = false; persist(); return; }
         void enableMic().then((ok) => { save.settings.mic = ok; micNote = ok ? '' : 'The microphone is blocked. Allow it in the browser settings and try again.'; persist(); render(); });
       }), h('span', { class: 'note' }, micNote || 'With the microphone on, shouting "Stop!" works as well as tapping the hand.')),
-      h('div', { class: 'row' }, h('label', null, 'Smile mirror'), btn(save.settings.mirror ? 'Camera on' : 'Camera off', save.settings.mirror, () => {
+      h('div', { class: 'row' }, h('label', null, 'Mirror'), btn(save.settings.mirror ? 'Camera on' : 'Camera off', save.settings.mirror, () => {
         if (save.settings.mirror) { save.settings.mirror = false; persist(); return; }
         void enableCamera().then((ok) => { save.settings.mirror = ok; camNote = ok ? '' : 'The camera is blocked. Allow it in the browser settings and try again.'; persist(); render(); });
-      }, '', ), h('span', { class: 'note' }, camNote || 'In the Sunny Window the children are asked to smile. With the camera on they see their own faces in a round mirror for a few seconds. Nothing is recorded, kept or sent. Prop the tablet up so it can see them.')),
+      }, '', ), h('span', { class: 'note' }, camNote || 'With the camera on, the children see themselves in a mirror for a few seconds: when they smile in the Sunny Window, and when they do Stop, Hug, Choose for real (after the story, and on the poster upstairs). With it off, they see their chimp do it instead. Nothing is recorded, kept or sent. Prop the tablet up so it can see them.')),
       h('div', { class: 'row' }, h('label', null, 'Disco music'), btn(save.settings.music ? 'On' : 'Off', save.settings.music, () => { save.settings.music = !save.settings.music; persist(); })),
 
       h('h2', null, '3. I spotted…'),

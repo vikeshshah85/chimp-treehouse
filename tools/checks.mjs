@@ -628,7 +628,7 @@ for (const duo of [false, true]) {
     hat: !!document.querySelector('[data-test="chimp-p2"] .hat'),
     chooser: window.__game.save.chooser,
   }));
-  ok('treehouse: up the ladder are the newer places, on the same child\'s half, and it is still that child\'s turn', up.places === 'ask,manners,feel,smile' && up.onHalf && up.apart && up.hat && up.chooser === 1, `(${JSON.stringify(up)})`);
+  ok('treehouse: up the ladder are the newer places, on the same child\'s half, and it is still that child\'s turn', up.places === 'ask,manners,feel,smile,practice,story' && up.onHalf && up.apart && up.hat && up.chooser === 1, `(${JSON.stringify(up)})`);
   await page.screenshot({ path: 'shots/check-hub-up.png' });
   await tap(t, '[data-test="ladder"]');
   await page.waitForSelector('[data-test="place-sorry"]', { timeout: 8000 });
@@ -885,5 +885,99 @@ for (const duo of [false, true]) {
   await page.waitForFunction(() => window.__plays.filter((s) => s.includes('/hub.sorry.mp3')).length >= 2, null, { timeout: 15000 }).catch(() => {});
   ok('treehouse: and are named again if nobody chooses', (await said('hub.sorry')) === 2);
   await t.close();
+}
+// ---- V. Stop, Hug, Choose outside the games: the strip, the mission card, the check-in, the poster and the storybook ----
+{
+  // the mission card: steps light one at a time with the caption hidden; the tick comes only after
+  const t = await open(true, { scene: 'smile', duo: false });
+  await t.page.evaluate(() => {
+    window.__ev = [];
+    new MutationObserver((ms) => ms.forEach((m) => {
+      if (m.type === 'attributes' && m.target.matches?.('.mission .step.lit') && !m.target.dataset.seen) {
+        m.target.dataset.seen = '1';
+        window.__ev.push(`lit:${document.getElementById('caption').classList.contains('hidden') ? 'quiet' : 'caption'}`);
+      }
+      m.addedNodes.forEach((n) => n.dataset?.test === 'tick' && window.__ev.push('tick'));
+    })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+  const r = await playSmile(t, false);
+  const ev = await t.page.evaluate(() => window.__ev);
+  ok('mission card: the steps light up one at a time with no caption, and the tick appears only after them', r.done && ev.join(',') === 'lit:quiet,lit:quiet,lit:quiet,tick', `(${ev.join(',')})`);
+  const strip = await t.page.evaluate(() => ({ n: document.querySelectorAll('[data-test="strip"] .st').length, lit: document.querySelectorAll('[data-test="strip"] .st.lit').length, think: !!document.querySelector('[data-test="strip"] .st-choose img.e-think') }));
+  ok('strip: a game shows Stop, Hug, Choose in the corner, all lit once chosen, with the thinking face for Choose', strip.n === 3 && strip.lit === 3 && strip.think, `(${JSON.stringify(strip)})`);
+  await t.close();
+}
+for (const duo of [false, true]) {
+  // a sad chimp at the check-in gets a hug and a choice of what helps; a happy one goes straight on
+  const t = await open(true, { scene: 'checkin', duo });
+  const { page } = t;
+  await page.evaluate(() => (window.__game.session.checkedIn = false));
+  await page.waitForSelector('[data-test="feel-p1-sad"]');
+  await tap(t, '[data-test="feel-p1-sad"]');
+  if (duo) await tap(t, '[data-test="feel-p2-happy"]');
+  let rings = 0, cards = 0, reached = false;
+  for (let i = 0; i < 400 && !reached; i++) {
+    reached = await page.evaluate(() => window.__scene === 'hub');
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (!reached && await has('.hug-ring')) { rings = Math.max(rings, await page.locator('.hug-ring').count()); await tap(t, '[data-test="chimp-p1"]'); }
+    else if (!reached && await has('[data-test="card-breath"]:not(.dim):not(.chosen)')) { cards = await page.locator('[data-test^="card-"]').count(); await tap(t, '[data-test="card-breath"]'); }
+    await page.waitForTimeout(40);
+  }
+  ok(`check-in, ${duo ? 'two players' : 'one player'}: a sad chimp gets a hug and three good choices, and only that child is asked`, reached && rings === 1 && cards === 3, `(${JSON.stringify({ reached, rings, cards })})`);
+  await t.close();
+}
+{
+  // upstairs: the poster runs the mirror screen with a pretend camera, and the storybook replays the story; neither passes the hat
+  const cam = await chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : {}), args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const context = await cam.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, serviceWorkers: 'block', permissions: ['camera'] });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => ok('no page errors', false, e.message));
+  await page.goto('http://localhost:4173/?fast');
+  await page.waitForFunction(() => window.__scene === 'start');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.setup = true;
+    g.save.settings.mirror = true;
+    g.save.chooser = 0;
+    g.save.profiles.forEach((p) => (p.met = true));
+    g.save.profiles[0].chimp = { name: 'Bongo', fur: '#3fb8af', costume: 'hero' };
+    Object.assign(g.session, { players: g.save.profiles, startedAt: Date.now(), endsAt: Date.now() + 600000, active: true, checkedIn: true });
+    window.__hist0 = window.__history.length;
+    g.go('hub', { up: true });
+  });
+  const t = { page, centre: async (sel) => { const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } };
+  await page.waitForSelector('[data-test="place-practice"]');
+  await page.waitForTimeout(1500);
+  await tap(t, '[data-test="place-practice"]');
+  await page.waitForFunction(() => window.__scene === 'practice', null, { timeout: 10000 });
+  const video = await page.waitForSelector('[data-test="mirror"] video', { timeout: 8000 }).then(() => true, () => false);
+  const poses = new Set();
+  for (let i = 0; i < 300; i++) {
+    const p = await page.evaluate(() => document.querySelector('.chimp[data-pose]')?.dataset.pose);
+    if (p) poses.add(p);
+    if (await page.evaluate(() => window.__scene === 'hub')) break;
+    await page.waitForTimeout(20);
+  }
+  const back = await page.evaluate(() => ({ scene: window.__scene, up: !!document.querySelector('[data-test="place-story"]'), chooser: window.__game.save.chooser, camOff: !document.querySelector('video') }));
+  ok('poster: the mirror screen shows the camera, the chimps show all three steps, then it is back upstairs with the same chooser', video && poses.size === 3 && back.scene === 'hub' && back.chooser === 0 && back.camOff, `(${JSON.stringify({ video, poses: [...poses], ...back })})`);
+  await page.waitForSelector('[data-test="place-story"]');
+  await page.waitForTimeout(1500);
+  await tap(t, '[data-test="place-story"]');
+  await page.waitForFunction(() => window.__scene === 'meet', null, { timeout: 10000 });
+  let maker = false, asked = 0;
+  for (let i = 0; i < 1500; i++) {
+    const st = await page.evaluate(() => window.__scene);
+    if (st !== 'meet') break;
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    if (await has('[data-test^="fur-"]')) maker = true;
+    if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '.chimp.nudge');
+    else if (await has('[data-test="card-ask"]:not(.dim):not(.chosen)')) { asked++; await tap(t, '[data-test="card-ask"]'); }
+    else if (await has('[data-test^="kid-"].nudge')) await tap(t, '[data-test^="kid-"].nudge');
+    await page.waitForTimeout(30);
+  }
+  const end = await page.evaluate(() => ({ scene: window.__scene, up: !!document.querySelector('[data-test="place-story"]'), look: window.__game.save.profiles[0].chimp.fur, chooser: window.__game.save.chooser }));
+  ok('storybook: the story plays with Stop, Hug, Choose done on the chimp, then goes back upstairs without remaking the chimps', end.scene === 'hub' && end.up && !maker && asked === 2 && end.look === '#3fb8af' && end.chooser === 0, `(${JSON.stringify({ ...end, maker, asked })})`);
+  await cam.close();
 }
 await browser.close();

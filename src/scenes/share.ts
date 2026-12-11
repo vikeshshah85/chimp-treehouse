@@ -485,9 +485,9 @@ export async function shareScene(ctx: Ctx) {
   await ctx.say('sh.done');
   players.forEach((p) => notePlay(p, 'share'));
   await missionCard(ctx, 'mission.share', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'hourglass', word: 'Wait' },
-    { pic: 'cap', word: 'Your turn!' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'hourglass', word: 'Wait', say: 'ms.share.2' },
+    { pic: 'cap', word: 'Your turn!', say: 'ms.share.3' },
   ]);
   go('disco');
 }

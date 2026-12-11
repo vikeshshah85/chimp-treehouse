@@ -46,8 +46,15 @@ export function hush() {
 const captionEl = h('div', { id: 'caption', class: 'hidden' });
 overlayRoot.append(captionEl);
 
+/** While something on screen already shows the words (the mission card), the caption stays hidden. */
+let captionsOff = false;
+export function hideCaptions(on: boolean) {
+  captionsOff = on;
+  if (on) caption(null);
+}
+
 export function caption(text: string | null, voice: Voice = 'nar') {
-  if (!text) {
+  if (!text || captionsOff) {
     captionEl.classList.add('hidden');
     return;
   }

@@ -313,9 +313,9 @@ export async function mannersScene(ctx: Ctx) {
   await ctx.say('p.done');
   players.forEach((p) => notePlay(p, 'manners'));
   await missionCard(ctx, 'mission.manners', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'speech', word: 'Please' },
-    { pic: 'heart', word: 'Thank you' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'speech', word: 'Please', say: 'ms.manners.2' },
+    { pic: 'heart', word: 'Thank you', say: 'ms.manners.3' },
   ]);
   go('disco');
 }

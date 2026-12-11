@@ -286,9 +286,9 @@ export async function askScene(ctx: Ctx) {
   await ctx.say('a.done');
   players.forEach((p) => notePlay(p, 'ask'));
   await missionCard(ctx, 'mission.ask', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'speech', word: 'Ask' },
-    { pic: 'together', word: 'Together' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'speech', word: 'Ask', say: 'ms.ask.2' },
+    { pic: 'together', word: 'Together', say: 'ms.ask.3' },
   ]);
   go('disco');
 }

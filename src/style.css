@@ -85,7 +85,7 @@ body.portrait #rotate { display: flex; }
 .chimp .teeth { fill: #fff; stroke: var(--dark); stroke-width: 4; stroke-linejoin: round; }
 .chimp .cheeks circle { fill: #ff6f7d; opacity: .32; transition: opacity .3s; }
 .chimp .tear { fill: #6ecbff; display: none; }
-.chimp .aura { opacity: var(--aura, 0); transition: opacity .7s; }
+.chimp .aura { opacity: var(--aura, 0); transition: opacity .7s; pointer-events: none; }
 .chimp .zzz { display: none; font: 700 26px var(--font); fill: #fff; }
 .chimp .eye { transition: transform .12s; }
 .chimp .eye.l { transform-origin: 81px 80px; }
@@ -135,6 +135,14 @@ body.portrait #rotate { display: flex; }
 .chimp[data-mood='sleepy'] .zzz { display: block; animation: zzz 2.4s ease-in-out infinite; }
 .chimp[data-mood='proud'] .arm.l { transform: rotate(24deg); }
 .chimp[data-mood='proud'] .arm.r { transform: rotate(-24deg); }
+/* the three steps, shown with the body (after the moods, so a pose wins) */
+.chimp[data-pose] .arm.l { transform: none; }
+.chimp[data-pose='stop'] .arm.r { transform: rotate(-118deg) scale(1.5); }
+.chimp[data-pose='hug'] .arm.l { transform: rotate(-108deg); }
+.chimp[data-pose='hug'] .arm.r { transform: rotate(108deg); }
+.chimp[data-pose='choose'] .arm.r { transform: rotate(-146deg) scale(1.45); animation: headtap .55s ease-in-out infinite; }
+.chimp[data-pose='choose'] .head { transform: rotate(-7deg); }
+@keyframes headtap { 0%, 100% { transform: rotate(-146deg) scale(1.45); } 50% { transform: rotate(-136deg) scale(1.45); } }
 
 .chimp[data-anim='idle'] .rig { animation: breathe 2.6s ease-in-out infinite alternate; }
 .chimp[data-anim='bounce'] .rig { animation: bounce .5s ease-out infinite alternate; }
@@ -462,3 +470,26 @@ body.portrait #rotate { display: flex; }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-8px); } }
 .bob { animation: bob 1.4s ease-in-out infinite alternate; }
 .wobble { animation: wobble 1.2s ease-in-out infinite; }
+
+/* Stop, Hug, Choose: the strip in the top corner of every game */
+.step-strip { position: absolute; right: 12px; top: 18px; display: flex; gap: 5px; padding: 7px 9px; background: rgba(255, 250, 235, .94); border: 4px solid #fff; border-radius: 34px; box-shadow: 0 5px 0 rgba(0, 0, 0, .14); z-index: 40; pointer-events: none; }
+.step-strip .st { opacity: .3; filter: grayscale(.7); transition: opacity .3s, filter .3s; }
+.step-strip .st.lit { opacity: 1; filter: none; }
+.step-strip .st.now { animation: stepnow 1.2s ease-in-out infinite; }
+.step-strip .st img { display: block; }
+@keyframes stepnow { 0%, 100% { transform: scale(1.12); } 50% { transform: scale(1.42); } }
+/* the mission card: the steps light up one at a time; the sentence is small, for the grown-up */
+.mission.in-turn .step { opacity: .3; filter: grayscale(.7); transition: opacity .3s, filter .3s, transform .3s; }
+.mission.in-turn .step.lit { opacity: 1; filter: none; }
+.mission.in-turn .step.now { transform: scale(1.18); }
+.mission.in-turn .steps { gap: 46px; }
+.mission.in-turn .step { font-size: 30px; }
+.mission p.for-grownups { font-size: 22px; color: #6b6458; margin-top: 12px; }
+/* the mirror screen: the camera, or the picture of the step when the camera is off */
+.practice-frame { position: absolute; left: 400px; top: 128px; width: 480px; height: 360px; border-radius: 40px; overflow: hidden; border: 12px solid #ffc94a; box-shadow: 0 10px 0 rgba(0, 0, 0, .18), 0 0 0 8px #fff; background: var(--cream); z-index: 21; display: grid; place-items: center; transition: box-shadow .3s; }
+.practice-frame.now { box-shadow: 0 10px 0 rgba(0, 0, 0, .18), 0 0 0 8px #fff, 0 0 40px 16px #ffe066; }
+.practice-frame video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+.practice-frame .big { animation: stepnow 1.4s ease-in-out infinite; }
+.practice-badge { position: absolute; z-index: 22; pointer-events: none; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .15)); }
+/* the poster upstairs: the three pictures in one circle */
+.place .pic.trio { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 0 2px; }

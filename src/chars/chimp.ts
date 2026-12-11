@@ -210,6 +210,12 @@ export class Chimp implements Talker {
     this.actTimer = window.setTimeout(() => this.el.classList.remove(`act-${name}`), ms);
   }
 
+  /** Show one of the three steps with the body: a hand up, a hug, a tap on the head (null: none). */
+  pose(p: 'stop' | 'hug' | 'choose' | null) {
+    if (p) this.el.dataset.pose = p;
+    else delete this.el.dataset.pose;
+  }
+
   flip(on: boolean) {
     this.el.classList.toggle('flip', on);
   }

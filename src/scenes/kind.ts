@@ -215,9 +215,9 @@ export async function kindScene(ctx: Ctx) {
   await ctx.say('k.done');
   players.forEach((p) => notePlay(p, 'kind'));
   await missionCard(ctx, 'mission.kind', [
-    { pic: 'worried', word: 'Look' },
-    { pic: 'hand', word: 'Can I help?' },
-    { pic: 'heart', word: 'Help' },
+    { pic: 'worried', word: 'Look', say: 'ms.kind.1' },
+    { pic: 'hand', word: 'Can I help?', say: 'ms.kind.2' },
+    { pic: 'heart', word: 'Help', say: 'ms.kind.3' },
   ]);
   go('disco');
 }

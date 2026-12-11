@@ -6,7 +6,7 @@ import { lockUntilTomorrow, notePlay, persist, save, session } from '../core/sto
 import { lineText } from '../core/voice';
 import { grownButton } from '../ui/grown';
 import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, nearestTo, owl, sparkles, tapItem } from '../ui/parts';
-import { type Actor, grumbleStep, hugStep, pickStep, stopStep } from '../ui/routine';
+import { type Actor, grumbleStep, hugStep, markStep, pickStep, stopStep } from '../ui/routine';
 
 function actorsFor(ctx: Ctx) {
   const players = session.players;
@@ -82,7 +82,7 @@ export async function noScene(ctx: Ctx) {
   // 1 grumble, 2 stop and accept, 3 new plan
   await grumbleStep(ctx, actors, 'r.grumble');
   await stopStep(ctx, actors, 'r.enough');
-  await hugStep(ctx, actors, 'n.hug');
+  await hugStep(ctx, actors);
   await ctx.say('n.accept', actors[0].chimp);
 
   plate.remove();
@@ -92,7 +92,9 @@ export async function noScene(ctx: Ctx) {
     { id: 'paint', pic: 'paint', line: 'n.p.paint' },
     { id: 'slide', pic: 'slide', line: 'n.p.slide' },
   ];
+  markStep(ctx, 'choose');
   const picks = await pickStep(ctx, actors, plans, 'n.plan');
+  markStep(ctx, 'done');
   actors.forEach((a, i) => {
     const plan = plans.find((p) => p.id === picks[i])!;
     const c = centreOf(a.chimp.el);
@@ -118,9 +120,9 @@ export async function noScene(ctx: Ctx) {
   await ctx.say('n.done');
   players.forEach((p) => notePlay(p, 'no'));
   await missionCard(ctx, 'mission.no', [
-    { pic: 'cross', word: 'Grumble' },
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'star', word: 'New plan' },
+    { pic: 'cross', word: 'Grumble', say: 'ms.no.1' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'star', word: 'New plan', say: 'ms.no.3' },
   ]);
   go('disco');
 }
@@ -161,11 +163,13 @@ export async function endingScene(ctx: Ctx) {
 
   await grumbleStep(ctx, actors, 'r.grumble');
   await stopStep(ctx, actors, 'r.enough');
-  await hugStep(ctx, actors, 'e.hug');
+  await hugStep(ctx, actors);
   await ctx.say('e.accept', actors[0].chimp);
   nana.el.classList.add('fade-out');
 
+  markStep(ctx, 'choose');
   const picks = await pickStep(ctx, actors, REAL_PLANS, 'e.plan', 150);
+  markStep(ctx, 'done');
   actors.forEach((a, i) => {
     a.p.plans.push({ t: Date.now(), plan: picks[i] });
     if (a.p.plans.length > 60) a.p.plans.shift();
@@ -182,6 +186,7 @@ export async function endingScene(ctx: Ctx) {
 
   // bedtime
   nana.el.remove();
+  ctx.root.querySelector('.step-strip')?.remove();
   night.style.opacity = '1';
   tint.style.opacity = '0';
   actors.forEach((a) => a.chimp.setMood('sleepy'));

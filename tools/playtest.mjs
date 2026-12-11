@@ -56,7 +56,7 @@ const nextTarget = (prefer) =>
     const y = r.top + r.height / 2;
     const top = document.elementFromPoint(x, y);
     const covered = !(top && (top === el || el.contains(top) || top.contains(el)));
-    return { x, y, w: el.offsetWidth || Math.round(r.width), h: el.offsetHeight || Math.round(r.height), covered, what: el.dataset.test || el.className, by: covered && top ? top.dataset?.test || top.className || top.tagName : '' };
+    return { x, y, w: el.offsetWidth || Math.round(r.width), h: el.offsetHeight || Math.round(r.height), covered, what: el.dataset.test || el.className, by: covered && top ? top.dataset?.test || top.getAttribute?.('class') || top.tagName + ' in ' + (top.closest('[data-test]')?.dataset.test || top.parentElement?.getAttribute('class')) : '' };
   }, prefer);
 
 const seenCovered = new Set();

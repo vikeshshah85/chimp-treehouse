@@ -1,6 +1,7 @@
 import type { Chimp, Mood } from '../chars/chimp';
 import { LINES } from '../content/lines';
-import { emoji } from '../art/emoji';
+import { emoji, type EmojiName } from '../art/emoji';
+import { h } from '../core/dom';
 import { glide, type Hug, hugStart } from '../core/input';
 import { onShout } from '../core/mic';
 import type { Ctx } from '../core/scene';
@@ -33,10 +34,39 @@ export async function forOne<T>(ctx: Ctx, who: Actor | Actor[], fn: () => Promis
   }
 }
 
+/** The three things that help a chimp, in the order they are done. */
+export type Step = 'stop' | 'hug' | 'choose';
+export const STEPS: { id: Step; pic: EmojiName; word: string }[] = [
+  { id: 'stop', pic: 'hand', word: 'Stop' },
+  { id: 'hug', pic: 'heart', word: 'Hug' },
+  { id: 'choose', pic: 'think', word: 'Choose' },
+];
+const strips = new WeakMap<Ctx, HTMLElement>();
+
+/**
+ * The step strip: the same three pictures in the top corner of every game, lighting up as each
+ * step is done, so every game visibly runs the same Stop, Hug, Choose. It appears with the first
+ * step and stays. 'done' lights all three with nothing pulsing.
+ */
+export function markStep(ctx: Ctx, step: Step | 'done') {
+  let el = strips.get(ctx);
+  if (!el || !el.isConnected) {
+    el = h('div', { class: 'step-strip pop-in', 'data-test': 'strip' }, ...STEPS.map((s) => h('div', { class: `st st-${s.id}` }, emoji(s.pic, 42))));
+    ctx.root.append(el);
+    strips.set(ctx, el);
+  }
+  const k = step === 'done' ? STEPS.length : STEPS.findIndex((s) => s.id === step);
+  el.querySelectorAll('.st').forEach((d, i) => {
+    d.classList.toggle('lit', i <= k);
+    d.classList.toggle('now', i === k);
+  });
+}
+
 /**
  * STOP. A big hand appears for each child; they tap it (or shout, if the microphone is on).
  */
 export async function stopStep(ctx: Ctx, actors: Actor[], line = 'r.stop') {
+  markStep(ctx, 'stop');
   const humans = actors.filter((a) => a.human);
   const hands = humans.map((a) => {
     const hand = stopHand();
@@ -114,6 +144,7 @@ export function hugOne(ctx: Ctx, a: Actor, after: Mood): Hug {
  * HUG. Hold the chimp until the ring fills; the red glow fades as it calms.
  */
 export async function hugStep(ctx: Ctx, actors: Actor[], line = 'r.hug', after: Mood = 'calm') {
+  markStep(ctx, 'hug');
   const humans = actors.filter((a) => a.human);
   const hugs = humans.map((a) => hugOne(ctx, a, after));
   await forOne(ctx, actors, () => ctx.prompt(line, humans.map((a) => a.chimp.el), Promise.all(hugs.map((h) => h.done))));
@@ -138,6 +169,7 @@ const talkerFor = (line: string, actor: Actor) => (LINES[line]?.[0] === 'chimp' 
  * Returns the id of the helpful choice that was picked.
  */
 export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line = 'r.choose', top = 170, again = 'r.again'): Promise<string> {
+  markStep(ctx, 'choose');
   // the helpful card must not always sit in the same place
   let order = choices.some((c) => c.bad) && Math.random() < 0.5 ? [...choices].reverse() : [...choices];
   let first = true;
@@ -172,7 +204,10 @@ export async function chooseStep(ctx: Ctx, actor: Actor, choices: Choice[], line
     await ctx.say(picked.line, talkerFor(picked.line, actor));
     await ctx.wait(300);
     row.remove();
-    if (!picked.bad) return picked.id;
+    if (!picked.bad) {
+      markStep(ctx, 'done');
+      return picked.id;
+    }
     await picked.bad();
     first = false;
     wrong++;

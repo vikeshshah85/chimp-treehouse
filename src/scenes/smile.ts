@@ -171,9 +171,9 @@ export async function smileScene(ctx: Ctx) {
   await ctx.say('m.done');
   players.forEach((p) => notePlay(p, 'smile'));
   await missionCard(ctx, 'mission.smile', [
-    { pic: 'hand', word: 'Stop' },
-    { pic: 'thought', word: 'Happy thought' },
-    { pic: 'happy', word: 'Smile' },
+    { pic: 'hand', word: 'Stop', say: 'ms.stop' },
+    { pic: 'thought', word: 'Happy thought', say: 'ms.smile.2' },
+    { pic: 'happy', word: 'Smile', say: 'ms.smile.3' },
   ]);
   go('disco');
 }

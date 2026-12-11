@@ -8,12 +8,14 @@ import { sfx } from '../core/sfx';
 import { persist, session, type Profile } from '../core/store';
 import { speakText } from '../core/voice';
 import { LINES } from '../content/lines';
-import { banners, fitText, makeChimp, sparkles, stand, tickButton, zoneOf } from '../ui/parts';
+import { banners, centreOf, fitText, hearts, makeChimp, sparkles, stand, tickButton, zoneOf } from '../ui/parts';
+import { practice } from '../ui/practice';
+import { type Actor, chooseStep, hugStep, STEPS, stopStep } from '../ui/routine';
 
 const NAMES = ['Bongo', 'Zuzu', 'Momo', 'Noodle', 'Banjo', 'Pickle', 'Pip', 'Kiki', 'Coco', 'Jojo', 'Bobo', 'Wobble'];
 
 /** Meet your chimp: where it hides, what it is, and then make it your own. */
-export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
+export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean; story?: boolean }) {
   const players = session.players;
   const n = players.length;
   ctx.root.append(backdrop('hill'));
@@ -81,8 +83,56 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
     await ctx.say('meet.6');
     await ctx.say('meet.6b');
     chimps.forEach((c) => c.setMood('happy'));
+    kids.forEach((k) => k.el.classList.add('fade-out'));
+    await ctx.wait(400);
+    kids.forEach((k) => k.el.remove());
 
-    // 3. the three steps
+    // 3. the three steps, one at a time, each done on the chimp
+    const actors: Actor[] = players.map((p, i) => ({ p, chimp: chimps[i], ux: cols[i] + 320, human: true }));
+    const bananas = chimps.map((c) => {
+      const at = centreOf(c.el);
+      const b = emoji('banana', 110, 'abs bob pop-in');
+      Object.assign(b.style, { left: `${at.x + 95}px`, top: '600px', zIndex: '5' });
+      ctx.root.append(b);
+      return b;
+    });
+    sfx.pop();
+    await ctx.say('meet.banana');
+    chimps.forEach((c) => c.setMood('want'));
+    sfx.uhoh();
+    await ctx.say('meet.want', chimps[0]);
+    await ctx.say('meet.s1');
+    await stopStep(ctx, actors);
+    await ctx.say('meet.s2');
+    await hugStep(ctx, actors);
+    await ctx.say('meet.s3');
+    for (const [i, a] of actors.entries()) {
+      await chooseStep(ctx, a, [
+        { id: 'ask', pic: 'speech', line: 'meet.c.ask' },
+        {
+          id: 'grab',
+          pic: 'fist',
+          line: 'meet.c.grab',
+          bad: async () => {
+            a.chimp.setMood('oops');
+            a.chimp.act('shake', 600);
+            sfx.uhoh();
+            await ctx.say('meet.grab');
+            a.chimp.setMood('calm');
+          },
+        },
+      ]);
+      // asking nicely gets the banana
+      const at = centreOf(a.chimp.el);
+      await glide(bananas[i], at.x - 30, at.y - 40, 500);
+      bananas[i].remove();
+      a.chimp.setMood('joy');
+      sfx.yay();
+      hearts(ctx.root, at.x, at.y - 80, 4);
+      await ctx.say('t.yum');
+    }
+
+    // all three together
     const steps = h('div', { class: 'mission pop-in' }, h('div', { class: 'steps' }));
     steps.style.top = '170px';
     steps.style.minHeight = '0';
@@ -90,19 +140,23 @@ export async function meetScene(ctx: Ctx, params?: { makerOnly?: boolean }) {
     row.style.gap = '70px';
     row.style.marginTop = '0';
     ctx.root.append(steps);
-    const show = async (pic: 'hand' | 'heart' | 'thumb', word: string, delay: number) => {
-      await ctx.wait(delay);
-      const s = h('div', { class: 'step pop-in' }, emoji(pic, 120), word);
-      s.style.fontSize = '40px';
-      row.append(s);
-      sfx.pop();
-    };
-    kids.forEach((k) => k.el.classList.add('fade-out'));
-    void Promise.all([show('hand', 'Stop', 900), show('heart', 'Hug', 1900), show('thumb', 'Choose', 2900)]).catch(() => {});
+    STEPS.forEach((st) => {
+      const el = h('div', { class: 'step pop-in' }, emoji(st.pic, 120), st.word);
+      el.style.fontSize = '40px';
+      row.append(el);
+    });
+    sfx.pop();
     await ctx.say('meet.7');
-    await ctx.wait(1600);
+    await ctx.wait(800);
     steps.remove();
-    kids.forEach((k) => k.el.remove());
+
+    // 4. now the children do it for real (in the mirror, if a grown-up has switched it on)
+    await practice(ctx, chimps);
+    if (params?.story) {
+      // replayed from the storybook in the treehouse: the chimps are made already
+      await ctx.wait(400);
+      return go('hub', { up: true });
+    }
   } else {
     players.forEach((p, i) => chimps.push(makeChimp(ctx, p, cols[i] + 135, 750, 210)));
   }
