@@ -7,6 +7,7 @@ import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
 import { toStage } from '../core/stage';
 import { type Profile, session } from '../core/store';
+import { SHOWN } from '../content/lines';
 import { hideCaptions, lineText } from '../core/voice';
 
 /** The part of the screen that belongs to one player. */
@@ -199,18 +200,18 @@ export function homeButton(ctx: Ctx) {
 }
 
 /**
- * The real-life mission shown to the grown-up and children at the end of a habit.
+ * "Try it at home": the real-life mission shown to the grown-up and children at the end of a habit.
  * The words are on the card, so the caption at the top stays hidden while it is read: the voice
  * goes through the steps one at a time, and each picture lights up as its step is said. The
  * sentence at the bottom is small, for the grown-up. The tick comes last.
  */
 export async function missionCard(ctx: Ctx, line: string, steps: { pic: EmojiName; word: string; say: string }[]) {
-  const text = lineText(line).replace(/^Real-life mission\.\s*/, '');
+  const text = SHOWN[line] ?? '';
   const stepEls = steps.map((s) => h('div', { class: 'step' }, emoji(s.pic, 96), s.word));
   const card = h(
     'div',
     { class: 'mission in-turn pop-in', 'data-test': 'mission' },
-    h('h2', null, 'REAL-LIFE MISSION'),
+    h('h2', null, 'TRY IT AT HOME'),
     h('div', { class: 'steps' }, ...stepEls),
     h('p', { class: 'for-grownups' }, text),
   );

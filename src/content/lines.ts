@@ -117,8 +117,8 @@ export const LINES: Record<string, [Voice, string]> = {
   'ck.c.breath': ['nar', 'A big, slow *breath*.'],
   'ck.done': ['nar', 'Good idea! Try it with your *grown-up*.'],
 
-  // ----- the real-life mission card: each step is said as its picture lights up -----
-  'mission.intro': ['nar', 'Real-life *mission*!'],
+  // ----- the "Try it at home" card: each step is said as its picture lights up -----
+  'mission.intro': ['nar', 'Try it at *home*!'],
   'ms.stop': ['nar', 'Hand up. *Stop*.'],
   'ms.sorry.2': ['nar', 'Say *sorry*.'],
   'ms.sorry.3': ['nar', 'Then put it *right*.'],
@@ -165,7 +165,6 @@ export const LINES: Record<string, [Voice, string]> = {
   's.better': ['chimp', 'Saying sorry made me feel *better*.'],
   's.done': ['nar', 'You said *sorry* and put it right. Your friend feels better.'],
   's.swap': ['nar', 'Now *swap*! This time the other chimp gets too excited.'],
-  'mission.sorry': ['nar', 'Real-life mission. Say *sorry*, then put it right.'],
 
   // ----- habit 3: being kind -----
   'k.tort': ['v1', 'Oh dear. I dropped all my *apples*.'],
@@ -194,7 +193,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'kd.3': ['chimp', 'I like being with *you*.'],
   'k.feel': ['chimp', 'Being kind makes my tummy feel *warm*.'],
   'k.done': ['nar', 'You helped someone who needed it. That is being *kind*.'],
-  'mission.kind': ['nar', 'Real-life mission. Ask somebody, can I *help* you?'],
 
   // ----- habit 8: when no means no -----
   'n.intro': ['nar', 'It is snack time in the treehouse. Tap the *biscuit*!'],
@@ -209,7 +207,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'n.fun': ['chimp', 'This is *fun* too!'],
   'n.keeper.proud': ['keeper', 'Thank you for *listening* to me.'],
   'n.done': ['nar', 'You heard no, stopped, and made a new *plan*.'],
-  'mission.no': ['nar', 'Real-life mission. A little grumble, then *stop*, then a new plan.'],
 
   // ----- habit 9: learning to share (taking turns) -----
   'sh.intro': ['nar', 'Choo choo! A little train. It has just *one* seat.'],
@@ -235,7 +232,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'sh.together': ['v2', "Hop on! Let's all ride *together*!"],
   'sh.all': ['nar', 'All aboard! Everybody tap the *toot* button!'],
   'sh.done': ['nar', 'You waited, then you gave a turn. That is *sharing*.'],
-  'mission.share': ['nar', 'Real-life mission. Wait for your *turn*. Then give a turn too.'],
 
   // ----- habit 7: trying new things -----
   't.frog': ['v3', 'Come and play on my island! Hop across on the *leaves*.'],
@@ -261,7 +257,6 @@ export const LINES: Record<string, [Voice, string]> = {
   't.know': ['nar', 'Now you *know*. That is why we try.'],
   't.proud': ['chimp', 'I was scared. But I *tried*!'],
   't.done': ['nar', 'It felt scary, and you tried. That is being *brave*.'],
-  'mission.try': ['nar', 'Real-life mission. Try one *new* thing. Just a little bit.'],
 
   // ----- habit 10: doing what you have to do -----
   'j.owl': ['keeper', 'Time to *tidy up*! Then we can go out to play.'],
@@ -281,7 +276,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'j.proud': ['chimp', 'The jobs are done. I feel *great*!'],
   'j.out': ['keeper', 'Thank you. Now for the *fun*!'],
   'j.done': ['nar', 'You did the job first. Then came the *fun*.'],
-  'mission.job': ['nar', 'Real-life mission. *First* the job, then the fun.'],
 
   // ----- habit 5: asking for help -----
   'a.stuck': ['nar', 'Oh no! The kite is stuck in the *tree*.'],
@@ -307,7 +301,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'a.owl.yes': ['keeper', "Of course! I'm glad you *asked*."],
   'a.sooner': ['chimp', "Next time, I'll just *ask*!"],
   'a.done': ['nar', 'You had a try. Then you asked for *help*.'],
-  'mission.ask': ['nar', 'Real-life mission. Stuck? Say, can you *help* me, please?'],
 
   // ----- habit 6: showing good manners -----
   'p.stall': ['v2', 'Bubbles! Who would like a bubble *wand*?'],
@@ -332,7 +325,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'p.ty3': ['v3', '*Thank you* very much!'],
   'p.proud': ['chimp', 'Please and thank you make everyone *smile*.'],
   'p.done': ['nar', 'You said please and thank you. Those are good *manners*.'],
-  'mission.manners': ['nar', 'Real-life mission. Say *please*. Then say thank you.'],
 
   // ----- habit 4: talking about your feelings -----
   'f.lost': ['nar', "Oh dear. The chimp's balloon flew *away*."],
@@ -357,7 +349,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'f.owl': ['keeper', 'Oh, little chimp. Come here for a *hug*.'],
   'f.better': ['chimp', 'I still miss it. But I feel a bit *better*.'],
   'f.done': ['nar', 'You had a big feeling, and you told someone. That *helps*.'],
-  'mission.feel': ['nar', 'Real-life mission. Got a big feeling? Tell someone who *loves* you.'],
 
   // ----- habit 1: smiling -----
   'm.wake': ['nar', 'Good morning! The sun is *up*.'],
@@ -374,7 +365,6 @@ export const LINES: Record<string, [Voice, string]> = {
   'm.back': ['friend', 'Your smile made *me* smile!'],
   'm.better': ['chimp', 'Smiling makes me feel *happier*.'],
   'm.done': ['nar', 'You thought of something happy and found your *smile*.'],
-  'mission.smile': ['nar', 'Real-life mission. Feeling grumpy? Think of something *happy*.'],
 
   // ----- the end of every session -----
   'e.sun': ['nar', 'The sun is going down. Playtime is *over* for today.'],
@@ -394,4 +384,18 @@ export const LINES: Record<string, [Voice, string]> = {
   // ----- robot disco -----
   'd.go': ['nar', 'Robot disco! Tap your chimp to make it *dance*!'],
   'd.end': ['nar', 'What a dance! Back to the *treehouse*.'],
+};
+
+/** Shown small on the "Try it at home" card for the grown-up; never spoken. */
+export const SHOWN: Record<string, string> = {
+  'mission.sorry': 'Say sorry, then put it right.',
+  'mission.kind': 'Ask somebody, can I help you?',
+  'mission.no': 'A little grumble, then stop, then a new plan.',
+  'mission.share': 'Wait for your turn. Then give a turn too.',
+  'mission.try': 'Try one new thing. Just a little bit.',
+  'mission.job': 'First the job, then the fun.',
+  'mission.ask': 'Stuck? Say, can you help me, please?',
+  'mission.manners': 'Say please. Then say thank you.',
+  'mission.feel': 'Got a big feeling? Tell someone who loves you.',
+  'mission.smile': 'Feeling grumpy? Think of something happy.',
 };
