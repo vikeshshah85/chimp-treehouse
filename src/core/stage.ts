@@ -41,12 +41,38 @@ export function mountStage(app: HTMLElement) {
   document.addEventListener('dblclick', (e) => e.preventDefault());
 }
 
-export async function goFullscreen() {
+/**
+ * Full screen and landscape. A browser only allows full screen straight after a tap, and for a
+ * finger the tap counts when the finger lifts, not when it lands (a mouse counts on the press).
+ * So the game asks at once (enough for a mouse, or a finger that tapped a moment before), and
+ * again when the finger lifts, and keeps asking on each lift until it has worked once. After that
+ * it leaves it alone: a grown-up who leaves full screen on purpose is not pulled back in.
+ */
+let wantFull = false;
+let asking = false;
+export function goFullscreen() {
+  wantFull = true;
+  void enterFullscreen();
+}
+document.addEventListener(
+  'pointerup',
+  () => {
+    if (wantFull) void enterFullscreen();
+  },
+  true,
+);
+
+async function enterFullscreen() {
+  if (asking) return;
+  asking = true;
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    wantFull = false;
     await (screen.orientation as any)?.lock?.('landscape');
   } catch {
-    /* not supported or not allowed: the game still works */
+    /* not allowed yet (it is asked again when the finger lifts), or not supported: the game still works */
+  } finally {
+    asking = false;
   }
   try {
     await (navigator as any).wakeLock?.request?.('screen');
