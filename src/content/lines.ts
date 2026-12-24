@@ -73,6 +73,7 @@ export const LINES: Record<string, [Voice, string]> = {
   'hub.down': ['nar', 'The ladder. Back *downstairs*.'],
   'hub.story': ['nar', 'The storybook. Meet your *chimp* again.'],
   'hub.practice': ['nar', 'Stop, hug, choose. Do them with your *chimp*!'],
+  'hub.snow': ['nar', 'The Snow Party. Opening *presents*.'],
   'hub.turn': ['nar', 'The chimp with the *hat* chooses this time.'],
   'hub.warn': ['nar', 'The sun is getting low. One more game, then *bed*.'],
   'spot.intro': ['nar', 'Guess what! A grown-up *saw* you looking after your chimp!'],
@@ -139,6 +140,7 @@ export const LINES: Record<string, [Voice, string]> = {
   'ms.manners.3': ['nar', 'Then say *thank* you.'],
   'ms.feel.2': ['nar', '*Tell* someone who loves you.'],
   'ms.feel.3': ['nar', 'They will *listen*.'],
+  'ms.snow.3': ['nar', 'Then *tell* someone how you feel.'],
   'ms.smile.2': ['nar', 'Think a *happy* thought.'],
   'ms.smile.3': ['nar', 'Then *smile*!'],
 
@@ -366,6 +368,28 @@ export const LINES: Record<string, [Voice, string]> = {
   'm.better': ['chimp', 'Smiling makes me feel *happier*.'],
   'm.done': ['nar', 'You thought of something happy and found your *smile*.'],
 
+  // ----- the snow party: feeling sad about a present, and still saying thank you -----
+  'x.intro': ['keeper', 'Welcome to my party! Here are two *presents*.'],
+  'x.turns': ['keeper', 'One at a time. This chimp goes *first*.'],
+  'x.open': ['nar', 'Tap the *present* to open it.'],
+  'x.drum': ['friend', 'A drum! I *love* it!'],
+  'x.now': ['nar', 'Now it is your *turn*. Tap your present.'],
+  'x.mittens': ['chimp', 'Mittens? I wanted a *drum*!'],
+  'x.feel': ['nar', 'Your chimp feels *sad*. That is OK.'],
+  'x.c.throw': ['nar', '*Throw* them down.'],
+  'x.c.thanks': ['nar', 'Say *thank you*.'],
+  'x.throw.result': ['nar', 'Now Nana Owl feels *sad* too.'],
+  'x.throw.result2': ['nar', 'And there is still no *drum*.'],
+  'x.thanks': ['chimp', '*Thank you* for my mittens.'],
+  'x.say': ['nar', 'Now you say it. *Thank you* for my mittens.'],
+  'x.owl': ['keeper', 'I made them to keep your hands *warm*.'],
+  'x.tell': ['chimp', 'I wanted a drum. I feel a bit *sad*.'],
+  'x.mit': ['nar', 'Time to play in the snow! Tap the *mittens*.'],
+  'x.build': ['nar', 'Tap the *snow* to build a snow chimp.'],
+  'x.better': ['chimp', 'I still want a drum. But my hands are *warm*!'],
+  'x.done': ['nar', 'You felt sad, and you still said *thank you*.'],
+  'x.bye': ['keeper', 'Thank you for coming to my *party*.'],
+
   // ----- the end of every session -----
   'e.sun': ['nar', 'The sun is going down. Playtime is *over* for today.'],
   'e.keeper': ['keeper', '*No* more play today, little chimps. Time for bed.'],
@@ -398,4 +422,5 @@ export const SHOWN: Record<string, string> = {
   'mission.manners': 'Say please. Then say thank you.',
   'mission.feel': 'Got a big feeling? Tell someone who loves you.',
   'mission.smile': 'Feeling grumpy? Think of something happy.',
+  'mission.snow': 'Sad about a present? Say thank you. Then tell someone.',
 };

@@ -108,6 +108,10 @@ export const sfx = {
     tone({ f: 260, to: 110, d: 0.22, type: 'sine', v: 0.22 });
   },
   giggle: () => [12, 16, 12, 16, 19].forEach((s, i) => tone({ f: N(s), d: 0.09, type: 'triangle', v: 0.16, at: i * 0.09 })),
+  // a small, soft drum: rat-a-tat
+  drum: () => [0, 0.16, 0.24, 0.4].forEach((at, i) => { tone({ f: 190 - (i % 2) * 30, to: 90, d: 0.12, type: 'sine', v: 0.32, at }); noise(0.04, 0.08, 1400, at); }),
+  // a handful of snow landing: a soft scrunch, a little different each time
+  snow: () => noise(0.1, 0.16, 900 + Math.random() * 500, 0, 'bandpass'),
   // blowing bubbles: a few light rising blips, never the same twice
   bubbles: () => [0, 1, 2].forEach((i) => tone({ f: 520 + Math.random() * 260 + i * 90, to: 900 + Math.random() * 300 + i * 90, d: 0.09, type: 'sine', v: 0.16, at: i * 0.07 })),
   // a toy going into the box: the same soft knock at a different pitch each time

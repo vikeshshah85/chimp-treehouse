@@ -7,6 +7,7 @@ import { getBlob, notPlayedThisWeek, persist, save, session, sessionProgress, ti
 import { FAST, playBlob } from '../core/voice';
 import { grownButton } from '../ui/grown';
 import { banners, makeChimp, sparkles, zoneOf } from '../ui/parts';
+import { parcel } from './snow';
 import { type Actor, hugStep, markStep, pickStep, STEPS } from '../ui/routine';
 
 const FEELINGS: { id: string; pic: EmojiName; mood: Mood; word: string }[] = [
@@ -257,6 +258,14 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
     ladder.append(h('div', { class: 'fresh' }, sparkle()));
   }
   ctx.root.append(ladder);
+  // The Snow Party: a wrapped present for everyone, in the corner across from the ladder. It is an
+  // extra, not a place: it does not pass the hat or sparkle, and a grown-up can put it away.
+  const party = !up && save.settings.snow ? h('button', { class: 'party tappable pop-in', 'data-test': 'place-snow' }, parcel('#5b8def', '#ffd45e', 146), h('div', { class: 'label' }, 'Party')) : null;
+  if (party) {
+    party.style.left = `${lx > 640 ? 28 : 1076}px`;
+    party.style.top = `${ly}px`;
+    ctx.root.append(party);
+  }
   // The places take no taps for the first moment, so a finger that was still tapping in the
   // last scene (the disco, say) cannot choose by accident. Then they answer straight away.
   // (The time warning, when there is one, is also heard in full first.)
@@ -274,8 +283,11 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
     while (!FAST && performance.now() - lastTouch < 600 && performance.now() - t0 < 4000) await ctx.wait(100, true);
     settled = true;
   })().catch(() => {});
-  // a choice is a place (its number here) or the ladder (-1)
-  const choice = new Promise<number>((res) => [...places, ladder, drawn].forEach((b, idx) => ctx.on(b, () => settled && ready && res(b === ladder || b === drawn ? -1 : idx))));
+  // a choice is a place (its number here), the ladder (-1) or the party (-2)
+  const choice = new Promise<number>((res) => {
+    [...places, ladder, drawn].forEach((b, idx) => ctx.on(b, () => settled && ready && res(b === ladder || b === drawn ? -1 : idx)));
+    if (party) ctx.on(party, () => settled && ready && res(-2));
+  });
 
   const spots = players.length === 1 ? [640] : [520, 760];
   const chimps = players.map((p, i) => makeChimp(ctx, p, spots[i], 770, 150, i === 1));
@@ -325,7 +337,7 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
   if (readOut.session !== session.startedAt) Object.assign(readOut, { session: session.startedAt, down: false, up: false });
   const floor = up ? 'up' : 'down';
   if (readOut[floor]) {
-    const all = [...places, ladder];
+    const all = [...places, ...(party ? [party] : []), ladder];
     all.forEach((b) => b.classList.add('nudge'));
     await Promise.race([ctx.say('hub.where'), choice]);
     await Promise.race([ctx.wait(FAST ? 500 : 7000, true), choice]);
@@ -334,11 +346,17 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
   readOut[floor] = true;
   const i = chosen ?? await ctx.promptEach(
     firstVisit ? 'hub.welcome' : 'hub.where',
-    [...here.map((pl, k) => ({ line: `hub.${pl.id}`, targets: [places[k]] })), { line: up ? 'hub.down' : 'hub.up', targets: [ladder] }],
+    [...here.map((pl, k) => ({ line: `hub.${pl.id}`, targets: [places[k]] })), ...(party ? [{ line: 'hub.snow', targets: [party] }] : []), { line: up ? 'hub.down' : 'hub.up', targets: [ladder] }],
     choice,
   );
   leaving = true;
   sfx.pop();
+  if (i === -2) {
+    [...places, ladder].forEach((b) => b.classList.add('fade-out'));
+    chimps.forEach((c) => c.setMood('joy'));
+    await ctx.say('hub.snow');
+    return go('snow');
+  }
   if (i < 0) {
     // up or down the ladder: the same child is still choosing
     places.forEach((b) => b.classList.add('fade-out'));
@@ -349,7 +367,7 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
     save.chooser = (save.chooser ?? 0) + 1;
     persist();
   }
-  [...places, ladder].forEach((b, idx) => idx !== i && b.classList.add('fade-out'));
+  [...places, ladder, ...(party ? [party] : [])].forEach((b, idx) => idx !== i && b.classList.add('fade-out'));
   chimps.forEach((c) => c.setMood('joy'));
   await ctx.say(`hub.${here[i].id}`);
   go(here[i].scene, here[i].params);

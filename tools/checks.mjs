@@ -980,4 +980,126 @@ for (const duo of [false, true]) {
   ok('storybook: the story plays with Stop, Hug, Choose done on the chimp, then goes back upstairs without remaking the chimps', end.scene === 'hub' && end.up && !maker && asked === 2 && end.look === '#3fb8af' && end.chooser === 0, `(${JSON.stringify({ ...end, maker, asked })})`);
   await cam.close();
 }
+// ---- W. the Snow Party: the present in the treehouse, the grown-ups' switch, and the scene itself ----
+for (const [name, setup] of [['one player', { duo: false }], ['two players, left child choosing', { duo: true, chooser: 0 }], ['two players, right child choosing', { duo: true, chooser: 1 }]]) {
+  const t = await open(false, { scene: 'hub', ...setup });
+  const { page } = t;
+  await page.waitForSelector('[data-test="place-snow"]');
+  await page.waitForTimeout(2600);
+  const r = await page.evaluate(() => {
+    const box = (e) => ({ l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight });
+    const me = document.querySelector('[data-test="place-snow"]');
+    const m = box(me);
+    const minis = document.querySelector('.minis');
+    const lad = document.querySelector('[data-test="ladder"]');
+    const mini = { l: lad.offsetLeft + minis.offsetLeft, t: lad.offsetTop + minis.offsetTop, r: lad.offsetLeft + minis.offsetLeft + minis.offsetWidth, b: lad.offsetTop + minis.offsetTop + minis.offsetHeight };
+    const others = [...[...document.querySelectorAll('.place, .chimp, .grown, [data-test="ladder-art"]')].map(box), mini];
+    const gap = Math.min(...others.map((o) => Math.max(o.l - m.r, m.l - o.r, o.t - m.b, m.t - o.b)));
+    return { w: m.r - m.l, h: m.b - m.t, inside: m.l >= 0 && m.t >= 0 && m.r <= 1280 && m.b <= 800, gap, sparkle: !!me.querySelector('.fresh') };
+  });
+  ok(`snow party, ${name}: the present is at least 130 px, on the screen, clear of everything else, and has no sparkle`, r.w >= 130 && r.h >= 130 && r.inside && r.gap >= 8 && !r.sparkle, `(${JSON.stringify(r)})`);
+  await page.screenshot({ path: `shots/check-hub-snow-${setup.duo ? `duo${setup.chooser}` : 'solo'}.png` });
+  await tap(t, '[data-test="place-snow"]');
+  const went = await page.waitForFunction(() => window.__scene === 'snow', null, { timeout: 10000 }).then(() => true, () => false);
+  ok(`snow party, ${name}: a tap on the present opens it, and the turn hat is not used up`, went && (await page.evaluate(() => window.__game.save.chooser ?? null)) === (setup.chooser ?? null));
+  await t.close();
+}
+{
+  const t = await open(true, { scene: 'grownups' });
+  const { page } = t;
+  const spotted = await page.getByRole('button', { name: 'Said please and thank you' }).count();
+  const extra = await page.locator('.gu .row button', { hasText: /present|snow/i }).count();
+  ok('snow party: nothing new in the grown-ups\' "I spotted" list', spotted === 2 && extra === 0, `(${spotted}, ${extra})`);
+  await page.click('[data-test="snow-switch"]');
+  const off = await page.evaluate(() => JSON.parse(localStorage.getItem('chimp-treehouse-v1')).settings.snow);
+  await page.evaluate(() => window.__game.go('hub'));
+  await page.waitForSelector('[data-test="place-job"]');
+  await page.waitForTimeout(600);
+  const gone = (await page.locator('[data-test="place-snow"]').count()) === 0 && (await page.locator('.place:not(.ladder)').count()) === 6;
+  ok('snow party: a grown-up can switch it off, and then the treehouse has no present', off === false && gone);
+  await page.evaluate(() => window.__game.go('grownups'));
+  await page.click('[data-test="snow-switch"]');
+  await page.evaluate(() => window.__game.go('hub'));
+  ok('snow party: and switch it on again', await page.waitForSelector('[data-test="place-snow"]', { timeout: 5000 }).then(() => true, () => false));
+  // a tablet that already has a save from before the party gets the present, and keeps its other settings
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('chimp-treehouse-v1'));
+    delete s.settings.snow;
+    s.settings.minutes = 20;
+    localStorage.setItem('chimp-treehouse-v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__scene === 'start');
+  const old = await page.evaluate(() => window.__game.save.settings);
+  ok('snow party: an older save has it switched on, with everything else as it was', old.snow === true && old.minutes === 20);
+  await t.close();
+}
+for (const [duo, plays] of [[false, 0], [true, 0], [true, 1]]) {
+  const t = await open(true, { scene: 'start', duo });
+  const { page } = t;
+  await page.evaluate(({ duo, plays }) => {
+    const g = window.__game;
+    g.save.profiles.forEach((p) => (p.plays.snow = plays));
+    window.__cues = [];
+    window.__cared = 0;
+    new MutationObserver((ms) => ms.forEach((m) => {
+      m.addedNodes.forEach((n) => {
+        if (n.classList?.contains('say-cue')) window.__cues.push(parseFloat(n.style.left) < 640 ? 'left' : 'right');
+        if (n.classList?.contains('cheer-heart')) window.__cared++;
+        // these are on the screen for only a moment in fast mode, so they are noted from inside the page
+        if (n.classList?.contains('glum-face')) window.__sad = true;
+      });
+      if (m.type === 'attributes' && m.target.classList?.contains('flopped')) window.__flopped = true;
+    })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    Object.assign(g.session, { players: duo ? g.save.profiles : [g.save.profiles[0]], startedAt: Date.now(), endsAt: Date.now() + 600000, active: true, checkedIn: true });
+    g.go('snow');
+  }, { duo, plays });
+  const lead = duo && plays % 2 ? 'p2' : 'p1';
+  const friend = lead === 'p1' ? 'p2' : 'p1';
+  const has = async (s) => (await page.locator(s).count()) > 0;
+  let threw = false, flopped = false, sad = false, leadGift = false, friendGift = false, worn = 0, builds = 0, done = false, figure = null, bits = 0, early = null, drum = null, tries = 0;
+  for (let i = 0; i < 2500 && !done; i++) {
+    // what the game did, not what was tapped: a tap in the first instant of a card popping up can miss it
+    ({ flopped, sad } = await page.evaluate(() => ({ flopped: !!window.__flopped, sad: !!window.__sad })));
+    const ready = await has(`[data-test="gift-${friend}"].tappable`);
+    if (await has('[data-test="tick"]')) done = true;
+    else if (duo && !early && ready) {
+      // a present tapped before its turn stays shut, and its chimp cheers instead
+      const before = await page.evaluate(() => window.__cared);
+      await tap(t, `[data-test="gift-${lead}"]`);
+      early = await page.evaluate((b) => (window.__cared > b && !document.querySelector('[data-test="mittens"]') ? 'cheered' : 'nothing'), before);
+    } else if (ready) { friendGift = true; await tap(t, `[data-test="gift-${friend}"]`).catch(() => {}); }
+    else if (await has(`[data-test="gift-${lead}"].tappable`)) { leadGift = true; await tap(t, `[data-test="gift-${lead}"]`).catch(() => {}); }
+    else if (await has('[data-test^="stop-"]:not(.hit)')) {
+      if (duo && !drum) {
+        const before = await page.evaluate(() => window.__cared);
+        await tap(t, `[data-test="chimp-${friend}"]`); // the friend shows that it cares
+        await tap(t, '[data-test="drum"]'); // and so does a tap on the drum
+        drum = (await page.evaluate(() => window.__cared)) - before;
+      }
+      await tap(t, '[data-test^="stop-"]:not(.hit)').catch(() => {});
+    } else if (await has('.hug-ring')) await tap(t, `[data-test="chimp-${lead}"]`);
+    else if (!flopped && (await has('[data-test="card-throw"]:not(.dim):not(.tried)'))) { threw = true; tries++; await tap(t, '[data-test="card-throw"]').catch(() => {}); }
+    else if (flopped && (await has('[data-test="card-thanks"]:not(.dim):not(.chosen)'))) await tap(t, '[data-test="card-thanks"]').catch(() => {});
+    else if (await has('[data-test="mittens"].tappable')) await tap(t, '[data-test="mittens"]').catch(() => {});
+    else if (await has('.snow-chimp')) {
+      worn = Math.max(worn, await page.locator(`[data-test="chimp-${lead}"] .mitten`).count());
+      bits = Math.max(bits, await page.locator('.snow-chimp .bit.on').count());
+      // taps all over the place, never on a pile: any tap on the garden builds
+      if (bits < 4) { builds++; await page.touchscreen.tap(builds % 2 ? 560 : 720, 180 + (builds % 5) * 60); }
+    }
+    await page.waitForTimeout(30);
+  }
+  figure = await page.evaluate(() => ({ on: document.querySelectorAll('.snow-chimp .bit.on').length, body: document.querySelector('.snow-chimp .body')?.style.transform, head: document.querySelector('.snow-chimp .head')?.style.transform }));
+  const end = await page.evaluate(() => ({ cues: window.__cues.join(','), cared: window.__cared, plays: window.__game.save.profiles.map((p) => p.plays.snow) }));
+  const who = duo ? `two players, ${lead === 'p1' ? 'left' : 'right'} child's turn for the mittens` : 'one player';
+  ok(`snow party, ${who}: plays to the end`, done && leadGift && friendGift === duo, `(${JSON.stringify({ done, leadGift, friendGift })})`);
+  ok(`snow party, ${who}: throwing the mittens down makes Nana Owl sad, and then the child chooses again`, threw && flopped && sad, `(${JSON.stringify({ threw, tries, flopped, sad })})`);
+  ok(`snow party, ${who}: only the child with the mittens is invited to say thank you`, end.cues === (lead === 'p1' ? 'left' : 'right'), `(${end.cues})`);
+  if (duo) ok(`snow party, ${who}: the other child can show their chimp cares, by tapping it or the drum`, drum === 2, `(${drum})`);
+  if (duo) ok(`snow party, ${who}: a present tapped before its turn stays shut, and its chimp cheers`, early === 'cheered', `(${early})`);
+  ok(`snow party, ${who}: the mittens are worn, and taps anywhere build a whole snow chimp`, worn === 2 && figure.on === 4 && figure.body === 'scale(1)' && figure.head === 'scale(1)', `(${JSON.stringify({ worn, builds, ...figure })})`);
+  ok(`snow party, ${who}: the play is noted, so the mittens go to the other child next time`, end.plays[0] === plays + 1, `(${end.plays})`);
+  await t.close();
+}
 await browser.close();

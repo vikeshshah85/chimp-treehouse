@@ -493,3 +493,31 @@ body.portrait #rotate { display: flex; }
 .practice-badge { position: absolute; z-index: 22; pointer-events: none; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .15)); }
 /* the poster upstairs: the three pictures in one circle */
 .place .pic.trio { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 0 2px; }
+
+/* ---------- the snow party ---------- */
+/* the present in the treehouse: an extra, so it does not look like one of the round places */
+.party { position: absolute; width: 176px; display: flex; flex-direction: column; align-items: center; gap: 0; z-index: 6; filter: drop-shadow(0 5px 0 rgba(0, 0, 0, .16)); }
+.party .label { font-size: 28px; font-weight: 700; background: #fff; padding: 2px 18px 4px; border-radius: 20px; }
+.party:active svg { transform: translateY(5px); }
+/* slow snow, never a flurry: each flake takes more than ten seconds to fall */
+.snowfall { inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.snowfall i { position: absolute; top: -20px; border-radius: 50%; background: #fff; opacity: .85; animation: snowfall 16s linear infinite; }
+@keyframes snowfall { from { transform: translate(0, 0); } 50% { transform: translate(26px, 420px); } to { transform: translate(0, 840px); } }
+.thing { display: grid; place-items: center; pointer-events: none; }
+.thing.tappable { pointer-events: auto; }
+.thing svg { transition: transform .45s ease-in; }
+.thing.flopped svg { transform: translateY(26px) rotate(168deg); }
+/* Nana Owl droops a little when her present is thrown down */
+.glum { animation: none !important; transform: rotate(-5deg) translateY(8px) scale(.96); transition: transform .4s; }
+.mit-pic { height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.snow-chimp { pointer-events: none; transform-origin: 50% 96%; }
+.snow-chimp.plump { animation: plump .28s ease-out; }
+@keyframes plump { 40% { transform: scale(1.06, .95); } }
+.snow-chimp .grow { transform: scale(0); transition: transform .3s ease-out; }
+.snow-chimp .body { transform-origin: 150px 362px; }
+.snow-chimp .head { transform-origin: 150px 188px; }
+.snow-chimp .bit { opacity: 0; }
+.snow-chimp .bit.on { opacity: 1; }
+.snowball { width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 45%, #c5d9f6 100%); border: 3px solid #8fb0de; z-index: 8; pointer-events: none; }
+.snow-puff { width: 80px; height: 80px; border-radius: 50%; border: 8px solid #fff; z-index: 8; pointer-events: none; animation: snowpuff .5s ease-out forwards; }
+@keyframes snowpuff { from { transform: scale(.3); opacity: .95; } to { transform: scale(1.2); opacity: 0; } }
