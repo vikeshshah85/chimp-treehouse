@@ -1,5 +1,6 @@
 import { LINES, type Voice } from '../content/lines';
 import { h } from './dom';
+import { duck } from './music';
 import { overlayRoot } from './stage';
 
 export const FAST = new URLSearchParams(location.search).has('fast');
@@ -23,6 +24,8 @@ const TTS: Record<Voice, { pitch: number; rate: number }> = {
   v1: { pitch: 0.85, rate: 0.8 },
   v2: { pitch: 1.5, rate: 1.0 },
   v3: { pitch: 1.2, rate: 0.9 },
+  zig: { pitch: 1.5, rate: 1.0 },
+  dot: { pitch: 1.9, rate: 0.95 },
 };
 
 let gbVoice: SpeechSynthesisVoice | null = null;
@@ -88,6 +91,7 @@ export function speak(id: string, onTalk?: (on: boolean) => void, tag?: string):
     const finish = () => {
       if (done) return;
       done = true;
+      duck(false);
       onTalk?.(false);
       clearTimeout(guard);
       if (current === handle) current = null;
@@ -97,6 +101,7 @@ export function speak(id: string, onTalk?: (on: boolean) => void, tag?: string):
     const guard = window.setTimeout(finish, est * 1.8);
     const handle = { stop: finish as () => void };
     current = handle;
+    duck(true);
     onTalk?.(true);
 
     // a chimp's lines are recorded once per chimp ("id.a", "id.b"), so each keeps its own voice

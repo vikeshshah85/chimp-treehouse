@@ -1,5 +1,5 @@
 // Plays the whole game through with real touch taps, like a child would, and takes screenshots.
-// Usage: node tools/playtest.mjs [solo|duo] [--bad] [--slow] [--url=http://localhost:4173/]
+// Usage: node tools/playtest.mjs [solo|duo] [--bad] [--slow] [--places=sorry,snow,tale:buggy] [--url=http://localhost:4173/]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
@@ -8,7 +8,11 @@ const mode = args.find((a) => a === 'solo' || a === 'duo') ?? 'solo';
 const bad = args.includes('--bad');
 const slow = args.includes('--slow');
 const base = (args.find((a) => a.startsWith('--url=')) ?? '--url=http://localhost:4173/').slice(6);
-const tag = `${mode}${bad ? '-bad' : ''}`;
+const PLACES = ['sorry', 'kind', 'no', 'share', 'try', 'job', 'ask', 'manners', 'feel', 'smile', 'snow', 'tale:buggy'];
+// part of the round can be played on its own, so several parts can run side by side
+const part = args.find((a) => a.startsWith('--places='))?.slice(9);
+const places = part ? part.split(',') : PLACES;
+const tag = `${mode}${bad ? '-bad' : ''}${part ? `-${places[0].replace(':', '-')}` : ''}`;
 const dir = `shots/${tag}`;
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
@@ -86,7 +90,7 @@ async function act(prefer = []) {
     const prev = sizes.get(key);
     if (!prev || t.w * t.h < prev.w * prev.h) sizes.set(key, { w: t.w, h: t.h });
   }
-  if (/card-(hide|play|push|stay|later|alone|grab|keep|throw)/.test(String(t.what))) wrongTapped.add(lastScene);
+  if (/card-(hide|play|push|stay|later|alone|grab|keep|throw|pull)/.test(String(t.what))) wrongTapped.add(lastScene);
   await page.touchscreen.tap(t.x, t.y);
   return true;
 }
@@ -129,13 +133,16 @@ try {
   await playUntil(['checkin'], (n) => (n % 3 === 2 ? ['[data-test^="tick-"]'] : ['[data-test^="kid-"].nudge', n % 3 ? '[data-test^="fur-"],[data-test^="cos-"],[data-test^="name-"]' : '[data-test$="-4"],[data-test$="-dj"],[data-test$="-3"]']));
   await playUntil(['hub'], ['[data-test^="feel-"]:not(.dim):not(.chosen)']);
   const fresh = ':not(.dim):not(.chosen):not(.tried)';
-  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`, `[data-test="card-wait"]${fresh}`, `[data-test="card-try"]${fresh}`, `[data-test="card-now"]${fresh}`, `[data-test="card-ask"]${fresh}`, `[data-test="card-please"]${fresh}`, `[data-test="card-tell"]${fresh}`, `[data-test="card-think"]${fresh}`, `[data-test="card-thanks"]${fresh}`];
-  const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`, `[data-test="card-push"]${fresh}`, `[data-test="card-stay"]${fresh}`, `[data-test="card-later"]${fresh}`, `[data-test="card-alone"]${fresh}`, `[data-test="card-grab"]${fresh}`, `[data-test="card-keep"]${fresh}`, `[data-test="card-throw"]${fresh}`];
+  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`, `[data-test="card-wait"]${fresh}`, `[data-test="card-try"]${fresh}`, `[data-test="card-now"]${fresh}`, `[data-test="card-ask"]${fresh}`, `[data-test="card-please"]${fresh}`, `[data-test="card-tell"]${fresh}`, `[data-test="card-think"]${fresh}`, `[data-test="card-thanks"]${fresh}`, `[data-test="card-${mode === 'duo' ? 'seat' : 'turns'}"]${fresh}`];
+  const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`, `[data-test="card-push"]${fresh}`, `[data-test="card-stay"]${fresh}`, `[data-test="card-later"]${fresh}`, `[data-test="card-alone"]${fresh}`, `[data-test="card-grab"]${fresh}`, `[data-test="card-keep"]${fresh}`, `[data-test="card-throw"]${fresh}`, `[data-test="card-pull"]${fresh}`];
   // with --bad, pick the chimp's unhelpful idea once in each scene, then the helpful one
-  const common = () => ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', '[data-test="hat"]', '[data-test^="toot-"]', '[data-test^="gift-"].tappable', '[data-test="mittens"].tappable', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen):not(.tried)'];
-  for (const place of ['sorry', 'kind', 'no', 'share', 'try', 'job', 'ask', 'manners', 'feel', 'smile', 'snow']) {
+  const common = () => ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', '[data-test="hat"]', '[data-test^="toot-"]', '[data-test^="gift-"].tappable', '[data-test="mittens"].tappable', '[data-test="ear"]:not(.heard)', '[data-test="seat-work"].nudge', ...(Date.now() % 3 ? ['[data-test="push"]'] : ['[data-test="hold"]']), '[data-test^="go-"]', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen):not(.tried)'];
+  for (const place of places) {
     // a place that is not on this floor is up the ladder
-    await playUntil([place], [`[data-test="place-${place}"]`, '[data-test="ladder"]']);
+    // (and the party and the story are a boat trip away)
+    const sails = place === 'snow' || place.startsWith('tale:');
+    if (sails) await playUntil(['island'], ['[data-test="place-island"]', '[data-test="ladder"]']);
+    await playUntil([place], [`[data-test="${place.startsWith('tale:') ? place.replace(':', '-') : `place-${place}`}"]`, ...(sails ? [] : ['[data-test="ladder"]'])]);
     await playUntil(['disco'], common, `-${place}`);
     await page.waitForFunction(() => window.__scene === 'hub');
   }

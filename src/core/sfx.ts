@@ -116,6 +116,9 @@ export const sfx = {
   bubbles: () => [0, 1, 2].forEach((i) => tone({ f: 520 + Math.random() * 260 + i * 90, to: 900 + Math.random() * 300 + i * 90, d: 0.09, type: 'sine', v: 0.16, at: i * 0.07 })),
   // a toy going into the box: the same soft knock at a different pitch each time
   tidy: (n = 0) => { tone({ f: N([0, 4, 7, 12, 5, 9, 2, 14][n % 8] - 5), d: 0.12, type: 'triangle', v: 0.26 }); noise(0.05, 0.1, 800); },
+  // the moon buggy: a long floaty hop, and a hammer on wood
+  moonhop: () => tone({ f: 210 + Math.random() * 40, to: 640, d: 0.42, type: 'sine', v: 0.26, a: 0.04 }),
+  knock: () => { tone({ f: 330 + Math.random() * 60, to: 210, d: 0.07, type: 'triangle', v: 0.32 }); noise(0.04, 0.14, 1700); },
   sparkle: () => [19, 24, 28, 31].forEach((s, i) => tone({ f: N(s), d: 0.25, v: 0.1, at: i * 0.06 })),
 };
 

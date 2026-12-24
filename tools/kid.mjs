@@ -302,8 +302,10 @@ async function serve() {
   }
   async function up(s, finger) {
     if (!s.fingers.has(finger)) return;
+    // for a lift, the browser wants the finger that goes up, not the ones that stay down
+    const at = s.fingers.get(finger);
     s.fingers.delete(finger);
-    await touch(s, 'touchEnd');
+    await s.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: Math.round(at.x), y: Math.round(at.y), id: finger, radiusX: 9, radiusY: 9, force: 1 }] });
   }
   async function moveTo(s, finger, x, y) {
     s.fingers.set(finger, { x: clampX(x), y: clampY(y) });

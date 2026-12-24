@@ -7,3 +7,4 @@ shots
 *.log
 tools/voices.local.json
 .claude/skills/*-workspace
+tools/.check-*.mjs

@@ -2,14 +2,14 @@
  * Every spoken line in the game. Original wording.
  * [voice, text]. *word* marks the one key word shown big in the caption.
  * Voices: nar = narrator, chimp = the player's chimp, friend = the other chimp,
- * keeper = Nana Owl, v1/v2/v3 = villagers.
+ * keeper = Nana Owl, v1/v2/v3 = villagers, zig/dot = the creatures on the island.
  *
  * House rules (see the early-years design skill): one instruction per line, about 12 words
  * or fewer, one key word, the same word for the same thing everywhere ("hug", "tap").
  * Characters use contractions; the narrator uses full words, which are easier to sound out.
  * The one line with three key words is meet.7, which names the three steps.
  */
-export type Voice = 'nar' | 'chimp' | 'friend' | 'keeper' | 'v1' | 'v2' | 'v3';
+export type Voice = 'nar' | 'chimp' | 'friend' | 'keeper' | 'v1' | 'v2' | 'v3' | 'zig' | 'dot';
 
 export const LINES: Record<string, [Voice, string]> = {
   // ----- start -----
@@ -74,6 +74,7 @@ export const LINES: Record<string, [Voice, string]> = {
   'hub.story': ['nar', 'The storybook. Meet your *chimp* again.'],
   'hub.practice': ['nar', 'Stop, hug, choose. Do them with your *chimp*!'],
   'hub.snow': ['nar', 'The Snow Party. Opening *presents*.'],
+  'hub.island': ['nar', 'The boat. Sail to the *island*!'],
   'hub.turn': ['nar', 'The chimp with the *hat* chooses this time.'],
   'hub.warn': ['nar', 'The sun is getting low. One more game, then *bed*.'],
   'spot.intro': ['nar', 'Guess what! A grown-up *saw* you looking after your chimp!'],
@@ -389,6 +390,13 @@ export const LINES: Record<string, [Voice, string]> = {
   'x.better': ['chimp', 'I still want a drum. But my hands are *warm*!'],
   'x.done': ['nar', 'You felt sad, and you still said *thank you*.'],
   'x.bye': ['keeper', 'Thank you for coming to my *party*.'],
+
+  // ----- the island (each story's own lines are in src/stories) -----
+  'i.zig': ['zig', "Hello! I'm *Zig*!"],
+  'i.dot': ['dot', "And I'm *Dot*! This is our island."],
+  'i.back': ['zig', "You came back! *Hooray*!"],
+  'i.where': ['nar', 'Where shall we *go*?'],
+  'i.home': ['nar', 'The boat. Back to the *treehouse*.'],
 
   // ----- the end of every session -----
   'e.sun': ['nar', 'The sun is going down. Playtime is *over* for today.'],

@@ -16,6 +16,8 @@ export interface Profile {
   plays: Record<string, number>;
   /** when each habit was last played, so the treehouse can point out a place not played this week */
   last?: Record<string, number>;
+  /** the island's stories: how each one ended last time, so its creatures can remember it */
+  tales?: Record<string, { end: string; t: number }>;
   /** happy thoughts for the Sunny Window: built-in pictures a grown-up has switched off, and their own photos (kept on this tablet) */
   happy?: { off: string[]; photos: string[] };
   feelings: { t: number; f: string }[];
@@ -32,6 +34,8 @@ export interface Save {
   sessions: { t: number; who: PlayerId[]; mins: number }[];
   /** how many times two players have chosen a place together: they take turns to choose */
   chooser?: number;
+  /** how many times the boat has sailed: the island's weather changes with it */
+  sailed?: number;
 }
 
 const KEY = 'chimp-treehouse-v1';
@@ -147,6 +151,14 @@ export function notePlay(p: Profile, habit: string) {
   (p.last ??= {})[habit] = Date.now();
   persist();
 }
+
+export function noteTale(p: Profile, story: string, end: string) {
+  (p.tales ??= {})[story] = { end, t: Date.now() };
+  persist();
+}
+/** The most recent ending that any of these players has seen. */
+export const tale = (players: Profile[], story: string) =>
+  players.map((p) => p.tales?.[story]).filter((x) => !!x).sort((a, b) => b!.t - a!.t)[0];
 
 const WEEK = 7 * 24 * 3600_000;
 /** True if none of these players has played this habit in the last seven days. */

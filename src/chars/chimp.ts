@@ -139,9 +139,9 @@ export class Chimp implements Talker {
   private actTimer = 0;
   private id = ++uid;
 
-  constructor(public look: ChimpLook, public size = 230) {
+  constructor(public look: ChimpLook, public size = 230, body: (id: number) => string = BODY) {
     this.el = h('div', { class: 'chimp' });
-    this.el.append(svg(BODY(this.id)));
+    this.el.append(svg(body(this.id)));
     this.resize(size);
     this.setLook(look);
     this.setMood('happy');

@@ -21,8 +21,10 @@ With `npm run preview` running:
 ```
 node tools/playtest.mjs solo    # plays the whole game with touch taps, one child
 node tools/playtest.mjs duo     # two children together
-node tools/checks.mjs           # grown-ups' corner, two fingers at once, hold-to-hug, dragging
+node tools/run-checks.mjs       # every check, several sections at a time (add letters to run only some, such as X Y Z)
 ```
+
+A play-through can be split so that the parts run side by side: `node tools/playtest.mjs duo --places=snow,tale:buggy`.
 
 To play it the way a child who cannot read would, from pictures and the spoken voice only:
 
@@ -43,7 +45,16 @@ Lines are spoken by the tablet's own voice until recordings exist. To record the
 ELEVENLABS_API_KEY=... npm run voice
 ```
 
-Every spoken line lives in `src/content/lines.ts`.
+Every spoken line lives in `src/content/lines.ts`, except the island's stories, which keep their own.
+
+## Add a story to the island
+
+Make a folder in `src/stories` with two files, and the island finds it by itself:
+
+- `lines.ts`: what is said (`lines`), and what the grown-up reads on the last card (`shown`)
+- `story.ts`: the picture, the creatures, what they remember next time, and what happens (`story`)
+
+`src/scenes/story.ts` has the helpers a story is told with (listen, swap, invite, cheer). `src/stories/buggy` is the example. Then run `npm run voice` and add its scene, `tale:<folder>`, to the list in `tools/playtest.mjs`.
 
 ## Publishing to Cloudflare
 
@@ -64,4 +75,4 @@ The dashboard's wording changes now and then; if a screen differs from this, go 
 
 ## Credits
 
-Scenery and villagers: generated illustrations. Picture icons: Twemoji (CC-BY 4.0). Font: Andika (SIL OFL).
+Scenery and villagers: generated illustrations. Picture icons: Twemoji (CC-BY 4.0). Font: Andika (SIL OFL). Island music: made with ElevenLabs Music.

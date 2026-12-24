@@ -33,6 +33,16 @@
     "v3": {
       "id": "dqdOhmL2BvMSx2KtSAtN",
       "note": "Ali: frog"
+    },
+    "zig": {
+      "id": "TX3LPaxmHKxFdv7VOQHJ",
+      "pitch": 4,
+      "note": "Liam, raised four semitones: Zig, quick and bright"
+    },
+    "dot": {
+      "id": "EXAVITQu4vr4xnSDxMaL",
+      "pitch": 4,
+      "note": "Sarah, raised four semitones: Dot, small and warm"
     }
   }
 }

@@ -34,8 +34,16 @@ if (fs.existsSync('tools/voices.local.json')) {
   const local = JSON.parse(fs.readFileSync('tools/voices.local.json', 'utf8'));
   Object.assign(cfg, { ...local, voices: { ...cfg.voices, ...local.voices } });
 }
-const { code } = await transform(fs.readFileSync('src/content/lines.ts', 'utf8'), { loader: 'ts', format: 'esm' });
-const { LINES } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const linesIn = async (file) => {
+  const { code } = await transform(fs.readFileSync(file, 'utf8'), { loader: 'ts', format: 'esm' });
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+};
+const { LINES } = await linesIn('src/content/lines.ts');
+// each of the island's stories keeps its lines in its own folder
+for (const d of fs.readdirSync('src/stories', { withFileTypes: true })) {
+  const file = `src/stories/${d.name}/lines.ts`;
+  if (d.isDirectory() && fs.existsSync(file)) Object.assign(LINES, (await linesIn(file)).lines);
+}
 
 const dir = 'public/audio/vo';
 fs.mkdirSync(dir, { recursive: true });
@@ -60,7 +68,7 @@ for (const [file, voice, raw] of jobs) {
     continue;
   }
   const text = raw.replace(/\*/g, '');
-  const stamp = crypto.createHash('sha1').update(JSON.stringify([text, v.id, v.settings ?? cfg.settings, cfg.model])).digest('hex');
+  const stamp = crypto.createHash('sha1').update(JSON.stringify([text, v.id, v.settings ?? cfg.settings, cfg.model, ...(v.pitch ? [v.pitch] : [])])).digest('hex');
   const out = `${dir}/${file}.mp3`;
   if (stamps[file] === stamp && fs.existsSync(out)) continue;
   chars += text.length;
@@ -73,6 +81,8 @@ for (const [file, voice, raw] of jobs) {
   if (!r.ok) throw new Error(`${file}: HTTP ${r.status} ${await r.text()}`);
   fs.writeFileSync(out, Buffer.from(await r.arrayBuffer()));
   stamps[file] = stamp;
+  // a voice can be raised by some semitones (the island's small creatures); level-voice.mjs does it
+  if (v.pitch) stamps[`pitch:${file}`] = v.pitch;
   fs.writeFileSync(stampFile, JSON.stringify(stamps, null, 1));
   made++;
   console.log('recorded', file);

@@ -45,6 +45,93 @@ async function open(fast, setup) {
 }
 const tap = async (t, sel) => { const c = await t.centre(sel); await t.page.touchscreen.tap(c.x, c.y); };
 
+async function playSmile(t, watch) {
+  const { page } = t;
+  let done = false, pics = null, grey0 = null, mirror = false;
+  for (let i = 0; i < 1200 && !done; i++) {
+    const has = async (s) => (await page.locator(s).count()) > 0;
+    grey0 ??= await page.evaluate(() => { const g = document.querySelector('.morning-grey'); return g ? Number(getComputedStyle(g).opacity) : null; });
+    if (watch && !mirror) mirror = await has('[data-test="mirror"] video');
+    if (await has('[data-test="tick"]')) done = true;
+    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
+    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
+    else if (await has('[data-test="card-think"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-think"]');
+    else if (await has('[data-test^="thought-"].nudge')) {
+      pics ??= await page.evaluate(() => [...document.querySelectorAll('[data-test^="thought-"] img')].map((im) => im.getAttribute('src')));
+      await tap(t, '[data-test^="thought-"].nudge');
+    }
+    await page.waitForTimeout(watch ? 15 : 40);
+  }
+  const grey1 = await page.evaluate(() => Number(document.querySelector('.morning-grey').style.opacity));
+  return { done, pics, grey0, grey1, mirror };
+}
+
+// Plays the whole Moon Buggy story once and checks both sides, both endings and the hill (sections Y and Z).
+async function buggy([duo, plays, pick]) {
+  const t = await open(true, { scene: 'start', duo });
+  const { page } = t;
+  await page.evaluate(({ duo, plays }) => {
+    const g = window.__game;
+    g.save.profiles.forEach((p) => (p.plays.buggy = plays));
+    window.__log = [];
+    window.__ears = [];
+    let last = '';
+    new MutationObserver((ms) => ms.forEach((m) => {
+      m.addedNodes.forEach((n) => {
+        if (n.classList?.contains('say-cue')) { const r = n.getBoundingClientRect(); window.__log.push(`cue:${n.querySelector('b').textContent}`); if (r.left < 0 || r.right > 1280) window.__log.push('CUE OFF SCREEN'); }
+        if (n.classList?.contains('ear')) window.__ears.push(parseFloat(n.style.left) < 570 ? 'left' : 'right');
+        if (n.dataset?.test === 'push') window.__pushSide = parseFloat(n.style.left) < 565 ? 'left' : 'right';
+      });
+      if (m.type === 'attributes' && m.target.classList?.contains('broken')) window.__wheel = true;
+    })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    Object.assign(g.session, { players: duo ? g.save.profiles : [g.save.profiles[0]], startedAt: Date.now(), endsAt: Date.now() + 600000, active: true, checkedIn: true });
+    g.go('tale:buggy');
+  }, { duo, plays });
+  const has = async (s) => (await page.locator(s).count()) > 0;
+  const hit = (s) => tap(t, s).catch(() => {});
+  let done = false, alone = null, stops = 0, drove = new Set(), chooser = null, side = null;
+  const started = Date.now();
+  while (!done && Date.now() - started < 60000) {
+    if (await has('[data-test="tick"]')) { done = true; break; }
+    if (await has('[data-test^="stop-"]:not(.hit)')) { stops = Math.max(stops, await page.locator('[data-test^="stop-"]').count()); await hit('[data-test^="stop-"]:not(.hit)'); }
+    else if (await has('[data-test="ear"]:not(.heard)')) await hit('[data-test="ear"]:not(.heard)');
+    else if (await has('.hug-ring')) { for (const c of await page.locator('.creature').all()) { const b = await c.boundingBox().catch(() => null); if (b) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.6); } }
+    else if (await has(`[data-test="card-${pick}"]:not(.dim)`)) {
+      chooser ??= await page.evaluate(() => { const b = document.querySelector('.cards').getBoundingClientRect(); return b.left + b.width / 2 < 600 ? 'left' : b.left + b.width / 2 > 680 ? 'right' : 'middle'; }).catch(() => null);
+      const broke = await page.evaluate(() => !!window.__wheel);
+      // (after two unhelpful picks the game leaves that card out)
+      await hit(`[data-test="card-${broke || !(await has('[data-test="card-pull"]:not(.dim)')) ? pick : 'pull'}"]:not(.dim)`);
+    } else if (await has('[data-test^="go-"]')) { drove.add(await page.locator('[data-test^="go-"]').first().getAttribute('data-test').catch(() => '')); await hit('[data-test^="go-"]'); }
+    else if (await has('[data-test="seat-work"]')) await hit('[data-test="seat-work"]');
+    else if (await has('[data-test="push"]')) {
+      side = await page.evaluate(() => window.__pushSide);
+      if (duo && alone === null) {
+        // pushing with nobody holding the ramp gets nowhere
+        const at = () => page.evaluate(() => document.querySelector('.buggy').offsetLeft);
+        await page.waitForTimeout(150);
+        const a = await at();
+        for (let i = 0; i < 4; i++) { await hit('[data-test="push"]'); await page.waitForTimeout(60); }
+        alone = Math.abs((await at()) - a);
+      }
+      if (duo) await hit('[data-test="hold"]');
+      await hit('[data-test="push"]');
+    } else if (await has('.buggy.tappable:not(.settled)')) await hit('.buggy');
+    await page.waitForTimeout(30);
+  }
+  const end = await page.evaluate(() => ({ log: window.__log.join('|'), ears: window.__ears, wheel: !!window.__wheel, hat: !!document.querySelector('.seat-hat'), p: window.__game.save.profiles.map((p) => ({ n: p.plays.buggy, end: p.tales?.buggy?.end })), err: window.__sceneError }));
+  const who = `${duo ? 'two players' : 'one player'}, play ${plays + 1}, ${pick}`;
+  ok(`moon buggy, ${who}: plays to the end, and the ending is remembered`, done && !end.err && end.p[0].end === pick && end.p[0].n === plays + 1 && (!duo || end.p[1].end === pick), `(${JSON.stringify(end)})`);
+  ok(`moon buggy, ${who}: both creatures are heard, one on each side`, end.ears.length === 2 && new Set(end.ears).size === 2 && stops === (duo ? 2 : 1), `(${end.ears}, ${stops})`);
+  ok(`moon buggy, ${who}: pulling harder breaks the wheel, and then there is another choice`, end.wheel);
+  ok(`moon buggy, ${who}: the words to say are on the screen, once`, !/OFF/.test(end.log) && end.log.split('cue:').length === 2, `(${end.log})`);
+  ok(`moon buggy, ${who}: ${pick === 'turns' ? 'every child gets a drive' : 'the seat ends up on a head'}`, pick === 'turns' ? drove.size === (duo ? 2 : 1) : end.hat, `(${[...drove]}, ${end.hat})`);
+  if (duo) {
+    ok(`moon buggy, ${who}: a push with nobody holding does nothing; together it goes up`, alone < 3, `(${alone})`);
+    ok(`moon buggy, ${who}: the jobs change sides from one play to the next`, side === (plays % 2 ? 'right' : 'left') && chooser === (Math.floor(plays / 2) % 2 ? 'right' : 'left'), `(push ${side}, choose ${chooser})`);
+  }
+  await t.close();
+}
+
 // ---- A. grown-ups: locked screen, gate, "I spotted", wake, celebration ----
 {
   const t = await open(true, { locked: true });
@@ -797,26 +884,6 @@ for (const duo of [false, true]) {
 
 // ---- T. the Sunny Window: five happy thoughts, a grown-up's choices and photos, and the mirror only when switched on ----
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAHElEQVR4nGN8FmDDQA3ARBVTRg0aNWjUoBFsEADj0AGSPHOlMQAAAABJRU5ErkJggg==', 'base64');
-async function playSmile(t, watch) {
-  const { page } = t;
-  let done = false, pics = null, grey0 = null, mirror = false;
-  for (let i = 0; i < 1200 && !done; i++) {
-    const has = async (s) => (await page.locator(s).count()) > 0;
-    grey0 ??= await page.evaluate(() => { const g = document.querySelector('.morning-grey'); return g ? Number(getComputedStyle(g).opacity) : null; });
-    if (watch && !mirror) mirror = await has('[data-test="mirror"] video');
-    if (await has('[data-test="tick"]')) done = true;
-    else if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
-    else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
-    else if (await has('[data-test="card-think"]:not(.dim):not(.chosen)')) await tap(t, '[data-test="card-think"]');
-    else if (await has('[data-test^="thought-"].nudge')) {
-      pics ??= await page.evaluate(() => [...document.querySelectorAll('[data-test^="thought-"] img')].map((im) => im.getAttribute('src')));
-      await tap(t, '[data-test^="thought-"].nudge');
-    }
-    await page.waitForTimeout(watch ? 15 : 40);
-  }
-  const grey1 = await page.evaluate(() => Number(document.querySelector('.morning-grey').style.opacity));
-  return { done, pics, grey0, grey1, mirror };
-}
 for (const duo of [false, true]) {
   const t = await open(true, { scene: 'smile', duo });
   await t.page.evaluate(() => {
@@ -980,15 +1047,15 @@ for (const duo of [false, true]) {
   ok('storybook: the story plays with Stop, Hug, Choose done on the chimp, then goes back upstairs without remaking the chimps', end.scene === 'hub' && end.up && !maker && asked === 2 && end.look === '#3fb8af' && end.chooser === 0, `(${JSON.stringify({ ...end, maker, asked })})`);
   await cam.close();
 }
-// ---- W. the Snow Party: the present in the treehouse, the grown-ups' switch, and the scene itself ----
+// ---- W. the boat in the treehouse, the Snow Party on the island, the grown-ups' switch, and the party itself ----
 for (const [name, setup] of [['one player', { duo: false }], ['two players, left child choosing', { duo: true, chooser: 0 }], ['two players, right child choosing', { duo: true, chooser: 1 }]]) {
   const t = await open(false, { scene: 'hub', ...setup });
   const { page } = t;
-  await page.waitForSelector('[data-test="place-snow"]');
+  await page.waitForSelector('[data-test="place-island"]');
   await page.waitForTimeout(2600);
   const r = await page.evaluate(() => {
     const box = (e) => ({ l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight });
-    const me = document.querySelector('[data-test="place-snow"]');
+    const me = document.querySelector('[data-test="place-island"]');
     const m = box(me);
     const minis = document.querySelector('.minis');
     const lad = document.querySelector('[data-test="ladder"]');
@@ -997,11 +1064,14 @@ for (const [name, setup] of [['one player', { duo: false }], ['two players, left
     const gap = Math.min(...others.map((o) => Math.max(o.l - m.r, m.l - o.r, o.t - m.b, m.t - o.b)));
     return { w: m.r - m.l, h: m.b - m.t, inside: m.l >= 0 && m.t >= 0 && m.r <= 1280 && m.b <= 800, gap, sparkle: !!me.querySelector('.fresh') };
   });
-  ok(`snow party, ${name}: the present is at least 130 px, on the screen, clear of everything else, and has no sparkle`, r.w >= 130 && r.h >= 130 && r.inside && r.gap >= 8 && !r.sparkle, `(${JSON.stringify(r)})`);
+  ok(`boat, ${name}: it is at least 130 px, on the screen, clear of everything else, and has no sparkle`, r.w >= 130 && r.h >= 130 && r.inside && r.gap >= 8 && !r.sparkle, `(${JSON.stringify(r)})`);
   await page.screenshot({ path: `shots/check-hub-snow-${setup.duo ? `duo${setup.chooser}` : 'solo'}.png` });
+  await tap(t, '[data-test="place-island"]');
+  const sailed = await page.waitForFunction(() => window.__scene === 'island', null, { timeout: 10000 }).then(() => true, () => false);
+  await page.waitForTimeout(1700);
   await tap(t, '[data-test="place-snow"]');
   const went = await page.waitForFunction(() => window.__scene === 'snow', null, { timeout: 10000 }).then(() => true, () => false);
-  ok(`snow party, ${name}: a tap on the present opens it, and the turn hat is not used up`, went && (await page.evaluate(() => window.__game.save.chooser ?? null)) === (setup.chooser ?? null));
+  ok(`boat, ${name}: it sails to the island, the present there opens the party, and the turn hat is not used up`, sailed && went && (await page.evaluate(() => window.__game.save.chooser ?? null)) === (setup.chooser ?? null));
   await t.close();
 }
 {
@@ -1012,14 +1082,14 @@ for (const [name, setup] of [['one player', { duo: false }], ['two players, left
   ok('snow party: nothing new in the grown-ups\' "I spotted" list', spotted === 2 && extra === 0, `(${spotted}, ${extra})`);
   await page.click('[data-test="snow-switch"]');
   const off = await page.evaluate(() => JSON.parse(localStorage.getItem('chimp-treehouse-v1')).settings.snow);
-  await page.evaluate(() => window.__game.go('hub'));
-  await page.waitForSelector('[data-test="place-job"]');
-  await page.waitForTimeout(600);
-  const gone = (await page.locator('[data-test="place-snow"]').count()) === 0 && (await page.locator('.place:not(.ladder)').count()) === 6;
-  ok('snow party: a grown-up can switch it off, and then the treehouse has no present', off === false && gone);
+  await page.evaluate(() => { Object.assign(window.__game.session, { players: window.__game.save.profiles, endsAt: Date.now() + 600000, active: true }); window.__game.go('island'); });
+  await page.waitForSelector('[data-test="tale-buggy"]');
+  await page.waitForTimeout(300);
+  const gone = (await page.locator('[data-test="place-snow"]').count()) === 0;
+  ok('snow party: a grown-up can switch it off, and then the island has no present', off === false && gone);
   await page.evaluate(() => window.__game.go('grownups'));
   await page.click('[data-test="snow-switch"]');
-  await page.evaluate(() => window.__game.go('hub'));
+  await page.evaluate(() => window.__game.go('island'));
   ok('snow party: and switch it on again', await page.waitForSelector('[data-test="place-snow"]', { timeout: 5000 }).then(() => true, () => false));
   // a tablet that already has a save from before the party gets the present, and keeps its other settings
   await page.evaluate(() => {
@@ -1100,6 +1170,73 @@ for (const [duo, plays] of [[false, 0], [true, 0], [true, 1]]) {
   if (duo) ok(`snow party, ${who}: a present tapped before its turn stays shut, and its chimp cheers`, early === 'cheered', `(${early})`);
   ok(`snow party, ${who}: the mittens are worn, and taps anywhere build a whole snow chimp`, worn === 2 && figure.on === 4 && figure.body === 'scale(1)' && figure.head === 'scale(1)', `(${JSON.stringify({ worn, builds, ...figure })})`);
   ok(`snow party, ${who}: the play is noted, so the mittens go to the other child next time`, end.plays[0] === plays + 1, `(${end.plays})`);
+  await t.close();
+}
+// ---- X. the island: places, and Zig and Dot remember ----
+{
+  const boxes = (page) => page.evaluate(() => [...document.querySelectorAll('.place, .party, .home-btn')].map((e) => ({ l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight, w: e.offsetWidth, h: e.offsetHeight, id: e.dataset.test })));
+  for (const [name, past, by] of [['turns', 'turns', 'i.turns'], ['another seat', 'seat', 'i.seat']]) {
+    const t = await open(false, { scene: 'start', duo: true });
+    await t.page.evaluate((end) => {
+      const g = window.__game;
+      window.__caps = new Set();
+      setInterval(() => window.__caps.add(document.querySelector('#caption').textContent), 50);
+      g.save.profiles[1].tales = { buggy: { end, t: Date.now() } };
+      Object.assign(g.session, { players: g.save.profiles, startedAt: Date.now(), endsAt: Date.now() + 600000, active: true, checkedIn: true });
+      g.go('island');
+    }, past);
+    const text = past === 'turns' ? 'We take turns now' : 'We made another seat';
+    const said = await t.page.waitForFunction((x) => [...window.__caps].some((c) => c.includes(x)), text, { timeout: 12000 }).then(() => true, () => false);
+    const two = (await t.page.locator('.buggy.two').count()) === 1;
+    const bs = (await boxes(t.page)).filter((b) => b.id !== 'home');
+    const clear = bs.every((a, i) => bs.every((b, j) => i >= j || Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b) >= 20));
+    ok(`island: Zig and Dot remember "${name}", and the buggy looks the way it was left`, said && two === (past === 'seat'), `(${JSON.stringify({ said, two, by })})`);
+    ok(`island (${name}): every place is at least 130 px, on the screen and at least 20 px from the next`, bs.length === 3 && clear && bs.every((b) => b.w >= 130 && b.h >= 130 && b.l >= 0 && b.r <= 1280 && b.b <= 800), `(${JSON.stringify(bs)})`);
+    await tap(t, '[data-test="boat-home"]');
+    ok(`island (${name}): the boat goes back to the treehouse, even while somebody is talking`, await t.page.waitForFunction(() => window.__scene === 'hub', null, { timeout: 8000 }).then(() => true, () => false));
+    await t.close();
+  }
+}
+// ---- Y. the Moon Buggy, one player: both creatures are looked after in turn, and both endings work ----
+await Promise.all([[false, 0, 'turns'], [false, 1, 'seat']].map(buggy));
+// ---- Z. the Moon Buggy, two players: one holds and one pushes, and the jobs change sides ----
+await Promise.all([[true, 0, 'seat'], [true, 1, 'turns'], [true, 2, 'turns']].map(buggy));
+{
+  // one finger stays down on the hand for the whole climb, while another finger taps the arrow
+  const t = await open(true, { scene: 'start', duo: true });
+  const { page } = t;
+  await page.evaluate(() => {
+    const g = window.__game;
+    window.__ids = [];
+    window.addEventListener('pointerup', (e) => window.__ids.push(e.pointerId), true);
+    window.addEventListener('pointercancel', (e) => window.__ids.push(`cancel ${e.pointerId}`), true);
+    Object.assign(g.session, { players: g.save.profiles, startedAt: Date.now(), endsAt: Date.now() + 600000, active: true, checkedIn: true });
+    g.go('tale:buggy');
+  });
+  const has = async (s) => (await page.locator(s).count()) > 0;
+  for (let i = 0; i < 900 && !(await has('[data-test="push"]')); i++) {
+    if (await has('.hug-ring')) { for (const el of await page.locator('.creature').all()) { const b = await el.boundingBox().catch(() => null); if (b) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.6); } }
+    else for (const s of ['[data-test^="stop-"]:not(.hit)', '[data-test="ear"]:not(.heard)', '[data-test="card-seat"]:not(.dim)', '[data-test="seat-work"]']) if (await has(s)) { await tap(t, s).catch(() => {}); break; }
+    await page.waitForTimeout(30);
+  }
+  await page.waitForTimeout(300);
+  const hold = { ...(await t.centre('[data-test="hold"]')), id: 5 };
+  const arrow = { ...(await t.centre('[data-test="push"]')), id: 9 };
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [hold]);
+  await page.waitForTimeout(4000); // longer than a single tap steadies the ramp for
+  await page.evaluate(() => (window.__ids = []));
+  let pushes = 0;
+  while (pushes < 12 && (await has('[data-test="push"]'))) {
+    await touch('touchStart', [hold, arrow]);
+    await touch('touchEnd', [arrow]); // (the finger that is listed is the one that lifts)
+    pushes++;
+    await page.waitForTimeout(700);
+  }
+  const ids = await page.evaluate(() => window.__ids);
+  await touch('touchEnd', [hold]);
+  ok('moon buggy: one finger can stay down on the hand for the whole climb while another taps the arrow', !(await has('[data-test="push"]')) && pushes <= 8 && new Set(ids).size === pushes, `(${pushes} pushes, lifted: ${ids})`);
   await t.close();
 }
 await browser.close();

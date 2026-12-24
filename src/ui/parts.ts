@@ -166,6 +166,11 @@ export function sayCue(ctx: Ctx, p: Profile, chimp: HTMLElement, words: string) 
   el.style.left = `${Math.max(190, Math.min(1090, c.x))}px`;
   el.style.top = `${chimp.offsetTop - 118}px`;
   ctx.root.append(el);
+  // longer words make a wider bubble: keep all of it on the screen, with its tail over the chimp
+  const half = el.offsetWidth / 2 + 10;
+  const x = Math.max(half, Math.min(1280 - half, c.x));
+  el.style.left = `${x}px`;
+  el.style.setProperty('--tail', `${Math.max(-half + 60, Math.min(half - 60, c.x - x))}px`);
   return () => el.remove();
 }
 

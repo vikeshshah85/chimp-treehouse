@@ -281,7 +281,7 @@ body.portrait #rotate { display: flex; }
 /* ---------- "now you say it" ---------- */
 .say-cue { position: absolute; transform: translateX(-50%); z-index: 22; pointer-events: none; }
 .say-bubble { position: relative; display: flex; align-items: center; gap: 14px; padding: 8px 30px 8px 8px; background: #fff; border: 6px solid #ffc94a; border-radius: 60px; box-shadow: 0 7px 0 rgba(0, 0, 0, .16); font-size: 46px; color: #e8483f; white-space: nowrap; animation: pulse .7s ease-in-out infinite alternate; }
-.say-bubble::after { content: ''; position: absolute; left: 50%; bottom: -26px; margin-left: -16px; border: 16px solid transparent; border-top: 22px solid #ffc94a; border-bottom: 0; }
+.say-bubble::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -26px; margin-left: -16px; border: 16px solid transparent; border-top: 22px solid #ffc94a; border-bottom: 0; }
 /* a thing that hops when it is tapped */
 .hop { animation: act-jump .55s ease-out !important; }
 /* round buttons wiggle, and a wiggle makes the edge come and go: an unseen margin keeps the whole edge live */
@@ -521,3 +521,101 @@ body.portrait #rotate { display: flex; }
 .snowball { width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 45%, #c5d9f6 100%); border: 3px solid #8fb0de; z-index: 8; pointer-events: none; }
 .snow-puff { width: 80px; height: 80px; border-radius: 50%; border: 8px solid #fff; z-index: 8; pointer-events: none; animation: snowpuff .5s ease-out forwards; }
 @keyframes snowpuff { from { transform: scale(.3); opacity: .95; } to { transform: scale(1.2); opacity: 0; } }
+
+/* ---------- the island: weather, wildlife, Zig and Dot, and the moon buggy ---------- */
+#caption.v-zig, #caption.v-dot { background: #fff; border-color: #35b98c; border-radius: 34px 34px 34px 8px; }
+#caption.v-dot { border-color: #ff7f68; border-radius: 34px 34px 8px 34px; }
+.nature { pointer-events: none; z-index: 1; }
+.clouds, .rain, .petals, .glows, .shooting { inset: 0; overflow: hidden; }
+.clouds i { position: absolute; left: -260px; width: 190px; height: 54px; border-radius: 40px; background: #fff; opacity: .72; animation: drift 80s linear infinite; }
+.clouds i::before { content: ''; position: absolute; left: 44px; top: -34px; width: 92px; height: 80px; border-radius: 50%; background: inherit; }
+@keyframes drift { to { transform: translateX(1600px); } }
+.rain i { position: absolute; top: -40px; width: 5px; height: 24px; border-radius: 3px; background: #fff; opacity: .5; animation: rain 2s linear infinite; }
+@keyframes rain { to { transform: translateY(860px); } }
+.rainbow { left: 190px; top: 0; opacity: .5; }
+.petals i { position: absolute; left: -30px; width: 20px; height: 14px; border-radius: 80% 20% 80% 20%; animation: petal 15s linear infinite; }
+@keyframes petal { 50% { transform: translate(660px, 70px) rotate(260deg); } 100% { transform: translate(1340px, 10px) rotate(540deg); } }
+.glows i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fff3a6; box-shadow: 0 0 14px 6px rgba(255, 243, 166, .55); animation: glow 9s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { transform: translate(0, 0); opacity: .15; } 35% { transform: translate(36px, -34px); opacity: .9; } 70% { transform: translate(-20px, -58px); opacity: .35; } }
+.shooting i { position: absolute; left: 1100px; top: 60px; width: 120px; height: 5px; border-radius: 4px; background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0)); rotate: -22deg; opacity: 0; animation: shooting 17s ease-in infinite 4s; }
+@keyframes shooting { 0%, 90% { transform: translateX(0); opacity: 0; } 92% { opacity: .9; } 100% { transform: translateX(-760px); opacity: 0; } }
+.bird { left: -90px; animation: fly 34s linear infinite; }
+@keyframes fly { 0%, 45% { transform: translate(0, 0); } 72% { transform: translate(720px, -30px); } 100% { transform: translate(1460px, 20px); } }
+.bird .wing { transform-origin: 40px 20px; animation: flap .7s ease-in-out infinite alternate; }
+@keyframes flap { to { transform: scaleY(-.35); } }
+.fish { animation: fish 9s ease-in-out infinite; opacity: 0; }
+@keyframes fish { 0%, 82% { transform: translate(0, 60px) rotate(40deg); opacity: 0; } 85% { opacity: 1; } 91% { transform: translate(-46px, -34px) rotate(0); opacity: 1; } 97% { opacity: 1; } 100% { transform: translate(-92px, 60px) rotate(-40deg); opacity: 0; } }
+.critter { pointer-events: auto; z-index: 2; }
+.critter::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; }
+.critter.crab.walking svg { animation: scuttle .24s linear infinite alternate; }
+@keyframes scuttle { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-3px); } }
+.critter.moonbug.walking svg { animation: act-jump 1.1s ease-in-out infinite; }
+.critter.twirl svg { animation: act-spin .9s ease-in-out; }
+.critter.float svg { animation: floaty .9s ease-in-out; }
+@keyframes floaty { 50% { transform: translateY(-90px) rotate(180deg); } 100% { transform: rotate(360deg); } }
+
+.creature .arm .fur { fill: var(--fur); }
+.creature.riding::before, .heels::before, .tumble-l::before, .tumble-r::before { display: none; }
+.buggy { pointer-events: none; transform-origin: 50% 90%; transition: rotate .4s; rotate: var(--tilt, 0deg); }
+.buggy svg, .buggy-pic svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.buggy-in { position: absolute; inset: 0; transform-origin: 50% 96%; }
+.buggy.mirror { scale: -1 1; }
+.buggy .riders { position: absolute; inset: 0; }
+.buggy.mirror .riders { transform: none; }
+.buggy .seat2 { position: absolute; left: 176px; top: 32px; width: 110px; height: 110px; display: none; }
+.buggy.two .seat2 { display: block; }
+.buggy .wheel { transform-box: fill-box; transform-origin: center; transition: transform .5s; }
+.buggy.rolling .wheel { animation: spin .9s linear infinite; }
+.buggy.broken .w1 { transform: translate(-92px, 24px) scaleY(.42); }
+.buggy.broken .buggy-in { transform: rotate(-7deg); transition: transform .4s; }
+.buggy .flag { animation: flag 1.4s ease-in-out infinite alternate; transform-origin: 286px 42px; }
+@keyframes flag { from { transform: skewY(-6deg); } to { transform: skewY(8deg) scaleX(.9); } }
+.buggy-in.moonhop { animation: moonhop .84s cubic-bezier(.3, 0, .7, 1); }
+@keyframes moonhop { 0% { transform: translateY(0) scaleY(.94); } 45% { transform: translateY(-120px) rotate(-3deg); } 92% { transform: translateY(0) scaleY(.9); } 100% { transform: none; } }
+.buggy-in.squash { animation: squash 1.3s ease-in-out; }
+@keyframes squash { 0%, 100% { transform: none; } 12% { transform: scale(1.1, .82); } 26% { transform: scale(.94, 1.1); } 42% { transform: scale(1.07, .88) rotate(-3deg); } 60% { transform: scale(.97, 1.05) rotate(3deg); } 80% { transform: scale(1.03, .96); } }
+.buggy-in.tug { animation: tug .9s ease-in-out; }
+@keyframes tug { 25% { transform: translateX(-20px); } 60% { transform: translateX(20px); } }
+.buggy-in.rock { animation: rock .5s ease-in-out; }
+@keyframes rock { 40% { transform: translateX(14px) rotate(-4deg); } 75% { transform: translateX(-4px) rotate(1deg); } }
+.buggy-in.bump { animation: rock .5s ease-out; }
+.buggy.nudge { animation: buggynudge 1.1s ease-in-out infinite; }
+@keyframes buggynudge { 0%, 60%, 100% { translate: 0 0; } 20%, 45% { translate: 0 -14px; } }
+.buggy-pic { position: relative; }
+.buggy-pic .seat2 { position: absolute; left: 176px; top: 32px; width: 110px; height: 110px; }
+
+.tumble-l { animation: tumble-l 1s cubic-bezier(.3, .6, .6, 1); }
+.tumble-r { animation: tumble-r 1s cubic-bezier(.3, .6, .6, 1); }
+@keyframes tumble-l { 0% { transform: translate(400px, -90px) rotate(0); } 45% { transform: translate(200px, -170px) rotate(-190deg); } 80% { transform: translate(10px, 0) rotate(-360deg) scaleY(.85); } 100% { transform: rotate(-360deg); } }
+@keyframes tumble-r { 0% { transform: translate(-400px, -90px) rotate(0); } 45% { transform: translate(-200px, -170px) rotate(190deg); } 80% { transform: translate(-10px, 0) rotate(360deg) scaleY(.85); } 100% { transform: rotate(360deg); } }
+/* landed on their heads, feet in the air */
+.heels { animation: heels 1.4s ease-in-out both; }
+@keyframes heels { 0% { transform: translateY(-120px) rotate(0); } 25% { transform: translateY(14px) rotate(180deg); } 35%, 65% { transform: translateY(14px) rotate(172deg); } 50%, 75% { transform: translateY(14px) rotate(188deg); } 100% { transform: none; } }
+
+.ear { position: absolute; width: 140px; height: 140px; border-radius: 50% 50% 50% 14%; background: #fff; border: 7px solid #7fd6e8; box-shadow: 0 7px 0 rgba(0, 0, 0, .16); display: grid; place-items: center; z-index: 11; }
+.ear.heard { background: #e8fbe9; border-color: #58c96b; }
+.toot-btn.hold { background: #ffd9d2; }
+.toot-btn.hold.on { background: #58c96b; box-shadow: 0 0 0 12px rgba(88, 201, 107, .4), 0 8px 0 rgba(0, 0, 0, .2); animation: none; }
+.mound { pointer-events: none; }
+.mound.mirror svg { transform: scaleX(-1); }
+.plank { height: 24px; border-radius: 12px; background: linear-gradient(#e2a566, #b8743c); opacity: 0; rotate: var(--lean); pointer-events: none; transition: opacity .3s; }
+.plank.there { opacity: 1; }
+.creature.bracing .rig { animation: huff .55s ease-in-out infinite alternate; }
+.plank.wobbly { animation: plank 1s ease-in-out infinite; }
+.plank.slip { animation: plank .25s ease-in-out infinite; }
+@keyframes plank { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(3deg); } }
+.dust { width: 340px; height: 40px; z-index: 8; pointer-events: none; }
+.dust i { position: absolute; bottom: 0; width: 46px; height: 34px; border-radius: 50%; background: #f1eeff; opacity: .85; animation: dust .85s ease-out forwards; }
+.dust i:nth-child(1) { left: 30px; --go: -40px; } .dust i:nth-child(2) { left: 70px; --go: -22px; } .dust i:nth-child(3) { left: 120px; --go: -8px; }
+.dust i:nth-child(4) { left: 180px; --go: 8px; } .dust i:nth-child(5) { left: 230px; --go: 22px; } .dust i:nth-child(6) { left: 270px; --go: 40px; }
+@keyframes dust { to { transform: translate(var(--go), -34px) scale(1.5); opacity: 0; } }
+.seat-work { transition: rotate .45s cubic-bezier(.3, 1.5, .5, 1); pointer-events: auto; }
+.seat-work svg { width: 180px; height: 180px; opacity: calc(.35 + .65 * var(--made, 0)); transform: rotate(calc((1 - var(--made, 0)) * -10deg)); transition: opacity .2s, transform .2s; }
+.seat-work.over { rotate: 180deg; }
+.seat-hat { width: 110px; height: 110px; pointer-events: none; rotate: 172deg; animation: bob 1s ease-in-out infinite alternate; }
+.bang { width: 80px; height: 80px; border-radius: 50%; border: 9px solid #ffd45e; z-index: 9; pointer-events: none; animation: snowpuff .4s ease-out forwards; }
+.buggy-card { position: relative; display: grid; place-items: center; width: 140px; height: 112px; }
+.buggy-card .top { display: flex; align-items: center; gap: 2px; }
+.buggy-card .l, .buggy-card .r { position: absolute; top: 40px; z-index: 1; }
+.buggy-card .l { left: -6px; } .buggy-card .r { right: -6px; scale: -1 1; }
+.buggy-card .low { margin-top: -34px; } .buggy-card .pair { gap: 0; margin-left: 12px; }

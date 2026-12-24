@@ -8,6 +8,12 @@ const dir = 'public/audio/vo';
 const stampFile = `${dir}/stamps.json`;
 const stamps = fs.existsSync(stampFile) ? JSON.parse(fs.readFileSync(stampFile, 'utf8')) : {};
 const TARGET = -19; // LUFS, a comfortable speaking level on a tablet
+// raise a voice by some semitones and keep most of its pace, so a small creature sounds small
+const raise = (semis) => {
+  if (!semis) return '';
+  const r = 2 ** (semis / 12);
+  return `asetrate=${Math.round(44100 * r)},aresample=44100,atempo=${(0.97 / r).toFixed(4)},`;
+};
 let done = 0;
 const report = [];
 for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.mp3')).sort()) {
@@ -20,7 +26,7 @@ for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.mp3')).sort()) {
     const measured = m ? Number(JSON.parse(m[0]).input_i) : NaN;
     const gain = Number.isFinite(measured) ? Math.max(-12, Math.min(12, TARGET - measured)) : 0;
     const tmp = `${path}.tmp.mp3`;
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', path, '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.89`, '-ac', '1', '-b:a', '72k', tmp]);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', path, '-af', `${raise(stamps[`pitch:${id}`])}volume=${gain.toFixed(2)}dB,alimiter=limit=0.89`, '-ac', '1', '-b:a', '72k', tmp]);
     fs.renameSync(tmp, path);
     stamps[`level:${id}`] = stamps[id];
     done++;
