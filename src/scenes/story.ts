@@ -5,7 +5,8 @@ import { glide } from '../core/input';
 import { startMusic, stopMusic } from '../core/music';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
-import { notePlay, noteTale, other, type Profile, save, session, tale } from '../core/store';
+import { endings, notePlay, noteTale, other, type Profile, save, session, tale } from '../core/store';
+import { toEnding } from '../recall/memory';
 import { FAST } from '../core/voice';
 import { emoji, type EmojiName } from '../art/emoji';
 import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, sayCue, stand } from '../ui/parts';
@@ -179,6 +180,8 @@ export function storyScene(story: Story) {
     const t = new Teller(ctx, story);
     const end = await story.tell(t);
     session.players.forEach((p) => { notePlay(p, story.id); noteTale(p, story.id, end); });
+    // The children get the last move, and nothing is explained first. The play is already counted.
+    if (endings && story.id === 'show') return toEnding('show');
     await missionCard(ctx, story.card, story.steps);
     go('disco');
   };

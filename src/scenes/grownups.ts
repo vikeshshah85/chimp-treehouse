@@ -6,6 +6,7 @@ import { enableMic, startRecording } from '../core/mic';
 import { go, type Ctx } from '../core/scene';
 import { delBlob, getBlob, type KidLook, persist, type Profile, putBlob, resetAll, save, session } from '../core/store';
 import { BUILD } from '../core/update';
+import { playShow } from '../show/replay';
 
 const FEEL: Record<string, string> = { happy: 'Happy', sad: 'Sad', cross: 'Cross', worried: 'Worried', excited: 'Excited', tired: 'Tired' };
 const PLAN: Record<string, string> = { outside: 'Play outside', book: 'Read a book', build: 'Build something', draw: 'Draw a picture', cuddle: 'Have a hug', hug: 'Have a hug', help: 'Help a grown-up' };
@@ -19,6 +20,7 @@ export async function grownupsScene(ctx: Ctx) {
   ctx.root.append(page);
   let recorder: (() => Promise<Blob | null>) | null = null;
   let confirmReset = false;
+  let confirmDelete = false;
   let micNote = '';
   let camNote = '';
   // photos a grown-up has added are kept on the tablet; these are their addresses while this page is open
@@ -160,6 +162,18 @@ export async function grownupsScene(ctx: Ctx) {
       h('button', { class: 'b primary close', 'data-test': 'gu-close', onclick: close }, first ? 'Save and start' : 'Done'),
       h('h1', null, 'Grown-ups’ corner'),
       h('p', { class: 'note' }, 'Everything here stays on this tablet. Nothing is sent anywhere.'),
+      save.littleShow ? h('div',{'data-test':'keepsake',style:{background:'#f7e6c4',borderRadius:'24px',padding:'12px 24px'}},
+        h('div',{class:'row'},
+          h('b',null,save.littleShow.end==='shadow'?'Behind the sail':'Just us'),
+          h('button',{class:'b on','data-test':'replay-show',onclick:()=>{
+            if(save.littleShow)playShow(ctx,save.littleShow);
+          }},'Watch their show'),
+          h('button',{class:'b danger','data-test':'delete-show',onclick:()=>{
+            if(confirmDelete){delete save.littleShow;persist();}
+            confirmDelete=!confirmDelete;render();
+          }},confirmDelete?'Delete this replay now':'Delete replay'),
+          confirmDelete?btn('Cancel',false,()=>{confirmDelete=false;}):null),
+        h('p',{class:'note'},'A silent miniature of the last finished show. The game remembers a few moves on this device and replaces them next time. No video, voices or finger positions are saved.')):null,
 
       h('h2', null, '1. The children'),
       ...save.profiles.map(childSetup),

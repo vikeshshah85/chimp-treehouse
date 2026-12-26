@@ -141,7 +141,7 @@ export function speak(id: string, onTalk?: (on: boolean) => void, tag?: string):
     u.pitch = (voice === 'chimp' || voice === 'friend') && tag ? (tag === 'b' ? 1.35 : 1.75) : TTS[voice].pitch;
     u.rate = TTS[voice].rate;
     u.onend = finish;
-    u.onerror = finish;
+    u.onerror = id.startsWith('ls.') ? () => { if (!done) startTimer = window.setTimeout(finish, est); } : finish;
     let startTimer = 0;
     handle.stop = () => {
       clearTimeout(startTimer);

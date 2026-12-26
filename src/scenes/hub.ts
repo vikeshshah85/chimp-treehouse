@@ -3,7 +3,8 @@ import type { Mood } from '../chars/chimp';
 import { h, svg } from '../core/dom';
 import { go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
-import { getBlob, notPlayedThisWeek, persist, save, session, sessionProgress, timeLeft } from '../core/store';
+import { endings, getBlob, notPlayedThisWeek, persist, save, session, sessionProgress, timeLeft } from '../core/store';
+import { extras } from '../recall/card';
 import { FAST, playBlob } from '../core/voice';
 import { grownButton } from '../ui/grown';
 import { banners, makeChimp, sparkles, zoneOf } from '../ui/parts';
@@ -210,6 +211,8 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
   // screen, and the chooser's chimp wears the turn hat. (The screen cannot tell whose finger it is,
   // so this is still a rule the children keep; the layout makes it easy to keep.)
   const turn = players.length === 2 ? (save.chooser ?? 0) % 2 : -1;
+  // What Zig and Nib left behind: the home card, and another day the rain. Not places either, so no hat is passed.
+  const kept = endings && !up ? extras(ctx, turn) : [];
   const here: { id: string; scene: string; params?: unknown; pic: EmojiName | 'trio'; label: string; slot: number; extra?: boolean }[] = [
     ...PLACES.filter((pl) => !!pl.up === up),
     ...(up ? EXTRAS.map((x) => ({ ...x, extra: true })) : []),
@@ -284,13 +287,15 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
     while (!FAST && performance.now() - lastTouch < 600 && performance.now() - t0 < 4000) await ctx.wait(100, true);
     settled = true;
   })().catch(() => {});
-  // a choice is a place (its number here), the ladder (-1) or the boat (-2)
+  // a choice is a place (its number here), the ladder (-1), the boat (-2) or an extra (-3, -4)
   const choice = new Promise<number>((res) => {
+    kept.forEach((k, idx) => ctx.on(k.el, () => settled && ready && res(-3 - idx)));
     [...places, ladder, drawn].forEach((b, idx) => ctx.on(b, () => settled && ready && res(b === ladder || b === drawn ? -1 : idx)));
     if (sail) ctx.on(sail, () => settled && ready && res(-2));
   });
 
-  const spots = players.length === 1 ? [640] : [520, 760];
+  // (two chimps move over a little when there is something beside the ladder)
+  const spots = players.length === 1 ? [640] : !kept.length ? [520, 760] : turn === 0 ? [700, 880] : [400, 580];
   const chimps = players.map((p, i) => makeChimp(ctx, p, spots[i], 770, 150, i === 1));
   chimps.forEach((c, i) =>
     ctx.on(c.el, () => {
@@ -352,6 +357,12 @@ export async function hubScene(ctx: Ctx, params?: { up?: boolean }) {
   );
   leaving = true;
   sfx.pop();
+  kept.forEach((k, idx) => i !== -3 - idx && k.el.classList.add('fade-out'));
+  if (i <= -3) {
+    [...places, ladder, ...(sail ? [sail] : [])].forEach((b) => b.classList.add('fade-out'));
+    await ctx.wait(350);
+    return go(kept[-3 - i].to);
+  }
   if (i === -2) {
     [...places, ladder].forEach((b) => b.classList.add('fade-out'));
     chimps.forEach((c) => c.setMood('joy'));

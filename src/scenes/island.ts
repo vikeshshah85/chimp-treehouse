@@ -11,6 +11,7 @@ import { birds, crab, fish, weather, type Weather } from '../ui/nature';
 import { homeButton, makeChimp, stand } from '../ui/parts';
 import { boat, Buggy } from '../ui/vehicles';
 import { parcel } from './snow';
+import { hutOnBeach } from '../show/hut';
 
 const SKIES: Weather[] = ['sun', 'breeze', 'rain'];
 
@@ -54,14 +55,16 @@ export async function islandScene(ctx: Ctx) {
   players.map((p, i) => makeChimp(ctx, p, players.length === 1 ? 640 : [560, 720][i], 778, 128, i === 1))
     .forEach((c, i) => ctx.on(c.el, () => { sfx.boing(); c.act(i ? 'spin' : 'jump', 700); }));
 
+  let leaving=false;
+  hutOnBeach(ctx,()=>{if(!leaving)go('hut');});
   const spots = [
     ...STORIES.map((s) => ({ test: `tale-${s.id}`, line: s.line, label: s.label, pic: s.pic(), to: `tale:${s.id}` })),
     ...(save.settings.snow ? [{ test: 'place-snow', line: 'hub.snow', label: 'Party', pic: parcel('#5b8def', '#ffd45e', 104), to: 'snow' }] : []),
   ];
-  const gap = 236;
+  const gap = 211;
   const buttons = spots.map((s, i) => {
     const b = h('button', { class: 'place tappable pop-in', 'data-test': s.test }, h('div', { class: 'pic' }, s.pic), h('div', { class: 'label' }, s.label));
-    Object.assign(b.style, { left: `${640 - 88 + (i - (spots.length - 1) / 2) * gap}px`, top: '196px' });
+    Object.assign(b.style, { left: `${640 - 88 + (i - (spots.length - 1) / 2) * gap}px`, top: '160px' });
     ctx.root.append(b);
     return b;
   });
@@ -80,7 +83,14 @@ export async function islandScene(ctx: Ctx) {
 
   // a tap on a place cuts the greeting short
   const greet = async () => {
-    const memory = last && STORIES.find((s) => s.id === 'buggy')?.remember[last.end];
+    // Recall the most recent shared adventure. The buggy still shows its own ending.
+    const memory = STORIES.flatMap(s => {
+      const first = s.id === 'buggy' ? last : players[0]?.tales?.[s.id];
+      if (!first || !Number.isFinite(first.t) || !Object.hasOwnProperty.call(s.remember, first.end)) return [];
+      if (s.id !== 'buggy' && !players.every(p => p.tales?.[s.id]?.end === first.end)) return [];
+      const seen = tale(players, s.id);
+      return seen ? [{ when: seen.t, line: s.remember[seen.end] }] : [];
+    }).sort((a,b) => b.when-a.when)[0]?.line;
     friends.forEach((c) => c.setMood('joy'));
     if (memory) {
       await ctx.say('i.back', friends[0]);
@@ -97,6 +107,7 @@ export async function islandScene(ctx: Ctx) {
   await Promise.race([greeting, choice]);
   const items: Spoken[] = [...spots.map((s, i) => ({ line: s.line, targets: [buttons[i]] })), { line: 'i.home', targets: [back] }];
   const i = await ctx.promptEach('i.where', items, choice);
+  leaving=true;
   clearInterval(timer);
   sfx.pop();
   [...buttons, back].forEach((b, k) => k !== i && b.classList.add('fade-out'));

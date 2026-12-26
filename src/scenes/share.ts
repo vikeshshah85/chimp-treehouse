@@ -3,7 +3,8 @@ import { h, svg } from '../core/dom';
 import { glide, type Hug } from '../core/input';
 import { Cancel, go, type Ctx } from '../core/scene';
 import { sfx } from '../core/sfx';
-import { notePlay, other, session } from '../core/store';
+import { endings, notePlay, other, session } from '../core/store';
+import { toEnding } from '../recall/memory';
 import { FAST } from '../core/voice';
 import { banners, centreOf, hearts, homeButton, makeChimp, missionCard, moveTo, owl, sayCue, sparkles, stand, tapItem, villager } from '../ui/parts';
 import { type Actor, cheerers, chooseStep, forOne, hugOne, hugStep, stopStep } from '../ui/routine';
@@ -482,6 +483,12 @@ export async function shareScene(ctx: Ctx) {
   sfx.yay();
   hearts(ctx.root, CX, 430, 7);
   sparkles(ctx.root, CX, 420, 6);
+  if (endings) {
+    // The children get the last move, and nothing is summed up first. The play is counted here, once.
+    players.forEach((p) => notePlay(p, 'share'));
+    await ctx.wait(1200);
+    return toEnding('share');
+  }
   await ctx.say('sh.done');
   players.forEach((p) => notePlay(p, 'share'));
   await missionCard(ctx, 'mission.share', [

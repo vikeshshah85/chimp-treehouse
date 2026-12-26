@@ -1,5 +1,22 @@
+import { readShow, type Keepsake } from '../show/memory';
+import { readTrial, type Trial } from '../recall/trial';
 /** Everything the game remembers. Kept on the tablet only (localStorage + IndexedDB). */
 export type PlayerId = 'p1' | 'p2';
+export type HutGroup = PlayerId | 'both';
+// Each group has its own open door and (optional) three-knock greeting.
+export type Greeting = { v: 1; lead?: 0 | 1; gaps: number[] };
+function greetings(raw: Save['hut']) {
+  if (!raw || typeof raw !== 'object') return;
+  const out: NonNullable<Save['hut']> = {};
+  for (const id of ['p1','p2','both'] as const) {
+    const g=raw[id];
+    if (g?.v!==1 || !Array.isArray(g.gaps) || g.gaps.length>2 ||
+      !g.gaps.every(n=>n===1 || n===2 || n===3)) continue;
+    if (g.lead===0 || g.lead===1) out[id]={v:1,lead:g.lead,gaps:g.gaps};
+    else if (g.lead===undefined && !g.gaps.length) out[id]={v:1,gaps:[]};
+  }
+  return out;
+}
 
 /** pic: which illustrated portrait to use ('a' or 'b'), or 'drawn' for the simple adjustable figure. */
 export interface KidLook { skin: string; hair: string; style: string; top: string; pic: 'a' | 'b' | 'drawn' }
@@ -27,6 +44,8 @@ export interface Profile {
 
 export interface Save {
   v: 1;
+  littleShow?: Keepsake;
+  hut?: Partial<Record<HutGroup,Greeting>>;
   setup: boolean;
   profiles: [Profile, Profile];
   settings: { minutes: number; lock: boolean; mic: boolean; music: boolean; mirror: boolean; /** the Snow Party present in the treehouse */ snow: boolean };
@@ -36,9 +55,24 @@ export interface Save {
   chooser?: number;
   /** how many times the boat has sailed: the island's weather changes with it */
   sailed?: number;
+  /** the endings of The Little Show and Share: how often each has been seen, and the card for home */
+  recall?: Trial;
 }
 
-const KEY = 'chimp-treehouse-v1';
+// An opt-in tablet build accepts only its specified LAN host and port.
+export const localPreview = ['127.0.0.1', 'localhost'].includes(location.hostname)
+  || location.host === import.meta.env.VITE_SHOW_LAN_HOST;
+export const showPreview = localPreview && /^#(show|story|island|hut|share|recall|recall-share|recall-later)(-solo)?$/.test(location.hash);
+/** One version of the endings, picked by the address. Only ever set in a local preview, with its own storage. */
+export const recall: 'A' | 'B' | undefined = (() => {
+  if (!showPreview) return;
+  const v = new URLSearchParams(location.search).get('recall')?.toUpperCase();
+  return v === 'A' || v === 'B' ? v : location.hash.startsWith('#recall') ? 'A' : undefined;
+})();
+/** Do The Little Show and Share go on to their endings? Always in the real game; the older previews keep the old card. */
+export const endings = !showPreview || !!recall;
+// The real game must always read and write 'chimp-treehouse-v1': it holds the children's names and flowers.
+const KEY =recall ? 'little-show-recall-v1' : showPreview ? 'little-show-preview-v1' : 'chimp-treehouse-v1';
 
 function blankProfile(id: PlayerId): Profile {
   const first = id === 'p1';
@@ -76,6 +110,9 @@ function load(): Save {
       const s = JSON.parse(raw) as Save;
       if (s && s.v === 1 && s.profiles?.length === 2) {
         const b = blank();
+        s.littleShow=readShow(s.littleShow);
+        s.hut=greetings(s.hut);
+        s.recall=readTrial(s.recall);
         s.settings = { ...b.settings, ...s.settings };
         s.profiles = s.profiles.map((p, i) => ({ ...b.profiles[i], ...p, kid: { ...b.profiles[i].kid, ...p.kid }, chimp: { ...b.profiles[i].chimp, ...p.chimp } })) as [Profile, Profile];
         // Saves from before play dates were kept: a habit that has been played counts as played today.
@@ -103,6 +140,9 @@ export function persist() {
 }
 
 export function resetAll() {
+  delete save.hut;
+  delete save.littleShow;
+  delete save.recall;
   localStorage.removeItem(KEY);
   Object.assign(save, blank());
 }

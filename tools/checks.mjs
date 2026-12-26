@@ -1,7 +1,9 @@
 // Focused checks that the play-through does not cover. Needs `npm run preview` running.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
-const exe = `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell`;
+const base = process.env.GAME_URL || 'http://localhost:4173/';
+const shots = process.env.SHOT_DIR || 'shots';
+const exe = process.env.CHROME_BIN || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell`;
 const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
 const results = [];
 const ok = (name, pass, extra = '') => { const line = `${pass ? 'PASS' : 'FAIL'}  ${name} ${extra}`; results.push(line); console.log(line); if (!pass) process.exitCode = 1; };
@@ -16,7 +18,7 @@ async function open(fast, setup) {
     const Real = window.Audio;
     window.Audio = function (src) { window.__plays.push(String(src)); return new Real(src); };
   });
-  await page.goto('http://localhost:4173/' + (fast ? '?fast' : ''));
+  await page.goto(base + (fast ? '?fast' : ''));
   await page.waitForFunction(() => window.__scene === 'start');
   await page.evaluate((setup) => {
     const g = window.__game;
@@ -145,9 +147,9 @@ async function buggy([duo, plays, pick]) {
   await page.waitForFunction(() => window.__scene === 'grownups');
   await page.getByRole('button', { name: 'Said sorry' }).first().click();
   await page.getByRole('button', { name: 'Wake the chimps' }).click();
-  await page.screenshot({ path: 'shots/check-grownups.png' });
+  await page.screenshot({ path: shots + '/check-grownups.png' });
   await page.locator('.gu').evaluate((el) => (el.scrollTop = 520));
-  await page.screenshot({ path: 'shots/check-grownups2.png' });
+  await page.screenshot({ path: shots + '/check-grownups2.png' });
   await page.click('[data-test="gu-close"]');
   await page.waitForFunction(() => window.__scene === 'start');
   ok('chimps woken by grown-up', await page.locator('[data-test="play"]').count() === 1);
@@ -205,7 +207,7 @@ async function buggy([duo, plays, pick]) {
   const held = Date.now() - t0;
   await t.touch('touchEnd', []);
   ok('press-and-hold hug completes', held > 1000 && held < 3500, `(${held} ms)`);
-  await page.screenshot({ path: 'shots/check-hug-done.png' });
+  await page.screenshot({ path: shots + '/check-hug-done.png' });
   await t.close();
 }
 {
@@ -366,7 +368,7 @@ for (const chooser of [0, 1]) {
   const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.l + a.w <= b.l || b.l + b.w <= a.l || a.t + a.h <= b.t || b.t + b.h <= a.t));
   const hat = await page.evaluate((c) => !!document.querySelector(`[data-test="chimp-p${c + 1}"] .hat`), chooser);
   ok(`two players, ${chooser ? 'right' : 'left'} child's turn: all six places are on their half, apart, and their chimp has the hat`, onHalf && apart && hat && boxes.every((b) => b.w >= 150 && b.h >= 150));
-  if (chooser === 0) await page.screenshot({ path: 'shots/check-hub-duo.png' });
+  if (chooser === 0) await page.screenshot({ path: shots + '/check-hub-duo.png' });
   await t.close();
 }
 
@@ -427,10 +429,19 @@ for (const chooser of [0, 1]) {
 {
   const t = await open(true, { scene: 'kind', duo: false });
   const { page } = t;
+  // In fast mode the six apples can be on screen for only 15ms before
+  // the thank-you ends. Count simultaneous apples on insertion, not every 40ms.
+  await page.evaluate(() => {
+    window.__mostApples = 0;
+    new MutationObserver(() => {
+      const kept = [...document.querySelectorAll('img.e-apple')].filter(a => !a.closest('[data-test="apple"]'));
+      window.__mostApples = Math.max(window.__mostApples, kept.length);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   let most = 0;
   for (let i = 0; i < 700; i++) {
     const has = async (s) => (await page.locator(s).count()) > 0;
-    most = Math.max(most, await page.evaluate(() => [...document.querySelectorAll('img.e-apple')].filter((a) => !a.closest('[data-test="apple"]')).length));
+    most = await page.evaluate(() => window.__mostApples);
     if (most >= 6 || (await has('[data-test="ball"]'))) break;
     if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
     else if (await has('.hug-ring')) await tap(t, '[data-test="chimp-p1"]');
@@ -456,7 +467,15 @@ for (const chooser of [0, 1]) {
     if (await has('[data-test^="stop-"]:not(.hit)')) await tap(t, '[data-test^="stop-"]:not(.hit)');
     else if (await has('.hug-ring')) { for (let k = 0; k < 4; k++) await tap(t, '[data-test="chimp-p1"]'); }
     else if (await has('.card:not(.dim):not(.chosen)')) await tap(t, '.card:not(.dim):not(.chosen)');
-    else if (await has('[data-test="biscuit"]')) await tap(t, '[data-test="biscuit"]');
+    else if (await has('[data-test="biscuit"]')) {
+      // A biscuit that has been eaten leaves the page by itself, perhaps just after it was counted.
+      // So find it and measure it in one step. If it has gone, there is nothing to tap this time round.
+      const at = await page.evaluate(() => {
+        const r = document.querySelector('[data-test="biscuit"]')?.getBoundingClientRect();
+        return r && r.width > 0 && r.height > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+      });
+      if (at) await page.touchscreen.tap(at.x, at.y);
+    }
     else if (await has('[data-test="chimp-p1"].nudge')) await tap(t, '[data-test="chimp-p1"]');
     await page.waitForTimeout(100);
   }
@@ -596,7 +615,7 @@ for (const duo of [false, true]) {
   ok(`toy room, ${who}: the door stays shut until the jobs are done, then opens`, done && doorShutWhileBusy && (await page.locator('.garden-door.open').count()) === 1);
   if (duo) ok('toy room, two players: the child who is not choosing can cheer, and a heart goes to their friend', cheered === true);
   if (!duo) ok('toy room: the "later" card does not use the teddy, which is the picture for this place', !!laterPic && !laterPic.includes('e-teddy'), `(${laterPic})`);
-  if (!duo) await page.screenshot({ path: 'shots/check-job-done.png' });
+  if (!duo) await page.screenshot({ path: shots + '/check-job-done.png' });
   await t.close();
 }
 
@@ -614,7 +633,7 @@ for (const duo of [false, true]) {
       const apart = places.every((a, i) => places.every((b, j) => i === j || a.l + a.w + 20 <= b.l || b.l + b.w + 20 <= a.l));
       ok('treehouse, one player: six places in one row, on the screen, apart and big enough', places.length === 6 && apart && places.every((b) => b.l >= 0 && b.l + b.w <= 1280 && b.w >= 150 && b.h >= 150 && b.t === places[0].t));
       ok('treehouse: with nothing played yet, every place has the sparkle', places.every((p) => p.fresh));
-      await page.screenshot({ path: 'shots/check-hub-solo.png' });
+      await page.screenshot({ path: shots + '/check-hub-solo.png' });
     } else {
       const fresh = places.filter((p) => p.fresh).map((p) => p.id).sort().join(',');
       ok('treehouse: the sparkle is only on places not played in the last seven days', fresh === 'job,kind,no,share', `(${fresh})`);
@@ -676,7 +695,7 @@ for (const duo of [false, true]) {
     return { name: b.textContent, inside: !!w && w.scrollWidth <= b.clientWidth && w.offsetHeight <= b.clientHeight, size: parseInt(getComputedStyle(b).fontSize) };
   }));
   ok('long chimp names (one long word, two words) fit inside their buttons', fit.every((f) => f.inside && f.size >= 16), `(${JSON.stringify(fit)})`);
-  await page.screenshot({ path: 'shots/check-names.png' });
+  await page.screenshot({ path: shots + '/check-names.png' });
   await t.close();
 }
 {
@@ -716,7 +735,7 @@ for (const duo of [false, true]) {
     chooser: window.__game.save.chooser,
   }));
   ok('treehouse: up the ladder are the newer places, on the same child\'s half, and it is still that child\'s turn', up.places === 'ask,manners,feel,smile,practice,story' && up.onHalf && up.apart && up.hat && up.chooser === 1, `(${JSON.stringify(up)})`);
-  await page.screenshot({ path: 'shots/check-hub-up.png' });
+  await page.screenshot({ path: shots + '/check-hub-up.png' });
   await tap(t, '[data-test="ladder"]');
   await page.waitForSelector('[data-test="place-sorry"]', { timeout: 8000 });
   await page.waitForTimeout(2600);
@@ -817,7 +836,7 @@ for (const duo of [false, true]) {
   ok(`bubble stall, ${who}: a wand that was not asked for does nothing`, wrongIgnored === true);
   const want = duo ? ['left Please!', 'left Thank you!', 'right Please!', 'right Thank you!'] : ['left Please!', 'left Thank you!'];
   ok(`bubble stall, ${who}: every child is invited to say please and thank you`, [...cues].sort().join('|') === want.join('|'), `(${cues.join(', ')})`);
-  if (duo) await page.screenshot({ path: 'shots/check-stall.png' });
+  if (duo) await page.screenshot({ path: shots + '/check-stall.png' });
   await t.close();
 }
 {
@@ -908,7 +927,7 @@ for (const duo of [false, true]) {
   const saved = await page.evaluate(() => window.__game.save.profiles[0].happy);
   ok('grown-ups: happy things can be switched off, and a photo added (kept on the tablet)', saved.off.length === 5 && saved.photos.length === 1 && (await page.locator('[data-test="happy-p2"] .tile.on').count()) === 7);
   await page.locator('.gu').evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await page.screenshot({ path: 'shots/check-happy.png' });
+  await page.screenshot({ path: shots + '/check-happy.png' });
   await page.evaluate(() => window.__game.go('smile'));
   const r = await playSmile(t, false);
   const blobs = (r.pics ?? []).filter((s) => s.startsWith('blob:')).length;
@@ -921,7 +940,7 @@ for (const duo of [false, true]) {
   const cam = await chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : {}), args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const context = await cam.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, serviceWorkers: 'block', permissions: ['camera'] });
   const page = await context.newPage();
-  await page.goto('http://localhost:4173/?fast');
+  await page.goto(base + '?fast');
   await page.waitForFunction(() => window.__scene === 'start');
   await page.evaluate(() => {
     const g = window.__game;
@@ -999,7 +1018,7 @@ for (const duo of [false, true]) {
   const context = await cam.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, serviceWorkers: 'block', permissions: ['camera'] });
   const page = await context.newPage();
   page.on('pageerror', (e) => ok('no page errors', false, e.message));
-  await page.goto('http://localhost:4173/?fast');
+  await page.goto(base + '?fast');
   await page.waitForFunction(() => window.__scene === 'start');
   await page.evaluate(() => {
     const g = window.__game;
@@ -1015,18 +1034,24 @@ for (const duo of [false, true]) {
   const t = { page, centre: async (sel) => { const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } };
   await page.waitForSelector('[data-test="place-practice"]');
   await page.waitForTimeout(1500);
+  // Start watching before the tap. The first pose can already be over when
+  // Playwright finishes waiting for the mirror, especially in fast mode.
+  await page.evaluate(() => {
+    window.__practice = { video: false, poses: [] };
+    new MutationObserver(() => {
+      const seen = window.__practice;
+      const video = document.querySelector('[data-test="mirror"] video');
+      if (video?.getBoundingClientRect().width && getComputedStyle(video).visibility === 'visible') seen.video = true;
+      const pose = document.querySelector('.chimp[data-pose]')?.dataset.pose;
+      if (pose && !seen.poses.includes(pose)) seen.poses.push(pose);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-pose', 'class'] });
+  });
   await tap(t, '[data-test="place-practice"]');
   await page.waitForFunction(() => window.__scene === 'practice', null, { timeout: 10000 });
-  const video = await page.waitForSelector('[data-test="mirror"] video', { timeout: 8000 }).then(() => true, () => false);
-  const poses = new Set();
-  for (let i = 0; i < 300; i++) {
-    const p = await page.evaluate(() => document.querySelector('.chimp[data-pose]')?.dataset.pose);
-    if (p) poses.add(p);
-    if (await page.evaluate(() => window.__scene === 'hub')) break;
-    await page.waitForTimeout(20);
-  }
+  await page.waitForFunction(() => window.__scene === 'hub', null, { timeout: 10000 });
+  const { video, poses } = await page.evaluate(() => window.__practice);
   const back = await page.evaluate(() => ({ scene: window.__scene, up: !!document.querySelector('[data-test="place-story"]'), chooser: window.__game.save.chooser, camOff: !document.querySelector('video') }));
-  ok('poster: the mirror screen shows the camera, the chimps show all three steps, then it is back upstairs with the same chooser', video && poses.size === 3 && back.scene === 'hub' && back.chooser === 0 && back.camOff, `(${JSON.stringify({ video, poses: [...poses], ...back })})`);
+  ok('poster: the mirror screen shows the camera, the chimps show all three steps, then it is back upstairs with the same chooser', video && poses.join(',') === 'stop,hug,choose' && back.scene === 'hub' && back.chooser === 0 && back.camOff, `(${JSON.stringify({ video, poses: [...poses], ...back })})`);
   await page.waitForSelector('[data-test="place-story"]');
   await page.waitForTimeout(1500);
   await tap(t, '[data-test="place-story"]');
@@ -1065,7 +1090,7 @@ for (const [name, setup] of [['one player', { duo: false }], ['two players, left
     return { w: m.r - m.l, h: m.b - m.t, inside: m.l >= 0 && m.t >= 0 && m.r <= 1280 && m.b <= 800, gap, sparkle: !!me.querySelector('.fresh') };
   });
   ok(`boat, ${name}: it is at least 130 px, on the screen, clear of everything else, and has no sparkle`, r.w >= 130 && r.h >= 130 && r.inside && r.gap >= 8 && !r.sparkle, `(${JSON.stringify(r)})`);
-  await page.screenshot({ path: `shots/check-hub-snow-${setup.duo ? `duo${setup.chooser}` : 'solo'}.png` });
+  await page.screenshot({ path: `${shots}/check-hub-snow-${setup.duo ? `duo${setup.chooser}` : 'solo'}.png` });
   await tap(t, '[data-test="place-island"]');
   const sailed = await page.waitForFunction(() => window.__scene === 'island', null, { timeout: 10000 }).then(() => true, () => false);
   await page.waitForTimeout(1700);
@@ -1135,9 +1160,24 @@ for (const [duo, plays] of [[false, 0], [true, 0], [true, 1]]) {
     if (await has('[data-test="tick"]')) done = true;
     else if (duo && !early && ready) {
       // a present tapped before its turn stays shut, and its chimp cheers instead
-      const before = await page.evaluate(() => window.__cared);
-      await tap(t, `[data-test="gift-${lead}"]`);
-      early = await page.evaluate((b) => (window.__cared > b && !document.querySelector('[data-test="mittens"]') ? 'cheered' : 'nothing'), before);
+      // In fast mode the game can be ready while the browser is still drawing the two presents sliding
+      // apart, so a place measured now may be empty, or have the other present on it, when the finger
+      // lands. The game waits here until the friend's present is opened. So wait for this one to stop
+      // moving with nothing on top of it, and with no present opened yet, and then touch it once.
+      const at = await page.waitForFunction(({ lead, friend }) => {
+        const gift = document.querySelector(`[data-test="gift-${lead}"]`);
+        const shut = gift && !gift.matches('.tappable, .settled') && document.querySelector(`[data-test="gift-${friend}"].tappable`) && !document.querySelector('[data-test="mittens"], .thing[data-test="drum"]');
+        if (!shut || gift.getAnimations().some((a) => a.pending || a.playState === 'running')) return null;
+        const r = gift.getBoundingClientRect();
+        const x = r.x + r.width / 2, y = r.y + r.height / 2;
+        return r.width > 0 && r.height > 0 && gift.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+      }, { lead, friend }, { polling: 'raf', timeout: 5000 }).then((h) => h.jsonValue(), (e) => { if (e.name !== 'TimeoutError') throw e; return null; });
+      if (!at) early = 'the waiting present never came to rest';
+      else {
+        const before = await page.evaluate(() => window.__cared);
+        await page.touchscreen.tap(at.x, at.y);
+        early = await page.evaluate((b) => (window.__cared > b && !document.querySelector('[data-test="mittens"]') ? 'cheered' : 'nothing'), before);
+      }
     } else if (ready) { friendGift = true; await tap(t, `[data-test="gift-${friend}"]`).catch(() => {}); }
     else if (await has(`[data-test="gift-${lead}"].tappable`)) { leadGift = true; await tap(t, `[data-test="gift-${lead}"]`).catch(() => {}); }
     else if (await has('[data-test^="stop-"]:not(.hit)')) {
@@ -1191,7 +1231,7 @@ for (const [duo, plays] of [[false, 0], [true, 0], [true, 1]]) {
     const bs = (await boxes(t.page)).filter((b) => b.id !== 'home');
     const clear = bs.every((a, i) => bs.every((b, j) => i >= j || Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b) >= 20));
     ok(`island: Zig and Dot remember "${name}", and the buggy looks the way it was left`, said && two === (past === 'seat'), `(${JSON.stringify({ said, two, by })})`);
-    ok(`island (${name}): every place is at least 130 px, on the screen and at least 20 px from the next`, bs.length === 3 && clear && bs.every((b) => b.w >= 130 && b.h >= 130 && b.l >= 0 && b.r <= 1280 && b.b <= 800), `(${JSON.stringify(bs)})`);
+    ok(`island (${name}): every place is at least 130 px, on the screen and at least 20 px from the next`, bs.length === 4 && bs.some(b => b.id === 'tale-show') && clear && bs.every((b) => b.w >= 130 && b.h >= 130 && b.l >= 0 && b.r <= 1280 && b.b <= 800), `(${JSON.stringify(bs)})`);
     await tap(t, '[data-test="boat-home"]');
     ok(`island (${name}): the boat goes back to the treehouse, even while somebody is talking`, await t.page.waitForFunction(() => window.__scene === 'hub', null, { timeout: 8000 }).then(() => true, () => false));
     await t.close();

@@ -3,7 +3,7 @@
 //   ELEVENLABS_API_KEY=... node tools/gen-voice.mjs            (record new or changed lines)
 // The key can also live in a .env file next to package.json (never committed).
 // Which voice plays which character is set in tools/voices.json (and tools/voices.local.json for private ids).
-import { transform } from 'esbuild';
+import { build, transform } from 'esbuild';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
@@ -43,6 +43,13 @@ const { LINES } = await linesIn('src/content/lines.ts');
 for (const d of fs.readdirSync('src/stories', { withFileTypes: true })) {
   const file = `src/stories/${d.name}/lines.ts`;
   if (d.isDirectory() && fs.existsSync(file)) Object.assign(LINES, (await linesIn(file)).lines);
+}
+// The endings on trial keep theirs together. That file also adds itself to the game's own list, so
+// it imports something at run time and has to be bundled before it can be read here.
+const trial = 'src/recall/lines.ts';
+if (fs.existsSync(trial)) {
+  const { outputFiles } = await build({ entryPoints: [trial], bundle: true, write: false, format: 'esm', logLevel: 'silent' });
+  Object.assign(LINES, (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)).lines);
 }
 
 const dir = 'public/audio/vo';

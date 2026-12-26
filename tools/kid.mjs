@@ -31,6 +31,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const argv = process.argv.slice(2);
 const flag = (name, def) => {
@@ -69,7 +70,7 @@ async function serve() {
   fs.mkdirSync(OUT, { recursive: true });
 
   // how long each recorded line lasts (the files are constant bit rate, 72 kbit/s mono)
-  const voDir = 'public/audio/vo';
+  const voDir = fileURLToPath(new URL('../public/audio/vo/', import.meta.url));
   const durations = {};
   for (const f of fs.existsSync(voDir) ? fs.readdirSync(voDir) : []) {
     if (f.endsWith('.mp3')) durations[f.slice(0, -4)] = Math.round((fs.statSync(`${voDir}/${f}`).size * 8) / 72);
@@ -134,7 +135,9 @@ async function serve() {
     const hist = await s.page.evaluate(() => window.__history);
     if (s.goal === 'hub') return s.from !== 'hub' && hist.at(-1) === 'hub';
     const after = hist.slice(hist.indexOf(s.goal) + 1);
-    return hist.includes(s.goal) && after.includes('disco') && after.lastIndexOf('hub') > after.indexOf('disco');
+    // most places end at the disco; Share and The Little Show have an ending of their own
+    const party = after.findIndex((n) => ['disco', 'recall', 'recall-share'].includes(n));
+    return hist.includes(s.goal) && party >= 0 && after.lastIndexOf('hub') > party;
   }
 
   /* ---------- starting a session ---------- */

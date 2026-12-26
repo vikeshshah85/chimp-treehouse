@@ -3,7 +3,11 @@ import '@fontsource/andika/latin-700.css';
 import './style.css';
 import { go, register, sceneName } from './core/scene';
 import { mountStage } from './core/stage';
-import { persist, save, session } from './core/store';
+import { isLocked, localPreview, persist, save, session, showPreview, startSession } from './core/store';
+import { littleShow } from './show/scene';
+import { hatHut } from './show/hut';
+import { cardScene } from './recall/card';
+import { recallLaterScene, recallScene, recallShareScene } from './recall/scene';
 import { watchForUpdates } from './core/update';
 import { loadVoiceIndex } from './core/voice';
 import { discoScene } from './scenes/disco';
@@ -46,12 +50,19 @@ register('feel', feelScene);
 register('smile', smileScene);
 register('snow', snowScene);
 register('island', islandScene);
+register('hut', hatHut);
 for (const s of STORIES) register(`tale:${s.id}`, storyScene(s));
 register('ending', endingScene);
 register('disco', discoScene);
 register('grownups', grownupsScene);
 register('gallery', galleryScene);
 register('icon', iconScene);
+register('recall', recallScene);
+register('recall-share', recallShareScene);
+register('recall-later', recallLaterScene);
+register('recall-card', cardScene);
+// the bare toy, with no story round it, is only for trying things out
+if (localPreview) register('show', littleShow);
 
 mountStage(document.getElementById('app')!);
 // A pop-in plays once. Without this it would play again every time a wiggle ends, and a card
@@ -62,4 +73,15 @@ watchForUpdates(() => sceneName() === 'start');
 // Hooks used by the automated play-through.
 (window as any).__game = { save, session, go, persist };
 
-void loadVoiceIndex().finally(() => go('start'));
+void loadVoiceIndex().finally(() => {
+  if (!showPreview || isLocked()) return go('start');
+  save.setup = true;
+  save.profiles.forEach((p, i) => {
+    p.name = i ? 'Poppy' : 'Finley';
+    p.met = true;
+  });
+  startSession(location.hash.endsWith('-solo') ? [save.profiles[0]] : save.profiles);
+  session.checkedIn = true;
+  const preview=location.hash.slice(1).replace(/-solo$/,'');
+  go(preview==='story' ? 'tale:show' : preview);
+});

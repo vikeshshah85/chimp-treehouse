@@ -7,15 +7,17 @@ const args = process.argv.slice(2);
 const mode = args.find((a) => a === 'solo' || a === 'duo') ?? 'solo';
 const bad = args.includes('--bad');
 const slow = args.includes('--slow');
-const base = (args.find((a) => a.startsWith('--url=')) ?? '--url=http://localhost:4173/').slice(6);
-const PLACES = ['sorry', 'kind', 'no', 'share', 'try', 'job', 'ask', 'manners', 'feel', 'smile', 'snow', 'tale:buggy'];
+const base = args.find((a) => a.startsWith('--url='))?.slice(6) ?? process.env.GAME_URL ?? 'http://localhost:4173/';
+const PLACES = ['sorry', 'kind', 'no', 'share', 'try', 'job', 'ask', 'manners', 'feel', 'smile', 'snow', 'tale:buggy', 'tale:show'];
 // part of the round can be played on its own, so several parts can run side by side
 const part = args.find((a) => a.startsWith('--places='))?.slice(9);
 const places = part ? part.split(',') : PLACES;
 const tag = `${mode}${bad ? '-bad' : ''}${part ? `-${places[0].replace(':', '-')}` : ''}`;
 const dir = `shots/${tag}`;
-fs.rmSync(dir, { recursive: true, force: true });
-fs.mkdirSync(dir, { recursive: true });
+if (!args.includes('--noshots')) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+}
 
 const exe = process.env.CHROME_BIN || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell`;
 const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
@@ -77,7 +79,7 @@ async function act(prefer = []) {
   if (kind !== lastKind) {
     lastKind = kind;
     await page.waitForTimeout(200);
-    await snap(kind.replace(/[^a-z:]/gi, '').replace(':', '-'));
+    await snap(kind.replace(/[^a-z:]/gi, '').replaceAll(':', '-'));
   }
   if (t.covered && !seenCovered.has(t.what + t.by)) {
     seenCovered.add(t.what + t.by);
@@ -112,12 +114,43 @@ async function playUntil(until, prefer = [], label = '') {
     steps++;
     if (did) idle = 0;
     else idle++;
-    if (idle > (slow ? 600 : 150)) {
+    if (idle > (slow ? 600 : 260)) {
       await snap(`${s}-STUCK`);
       throw new Error(`stuck in scene ${s} after ${steps} steps`);
     }
     await page.waitForTimeout(slow ? 250 : 40);
   }
+}
+
+/**
+ * The endings of Share and The Little Show run on their own clock, at normal speed even with ?fast.
+ * Tap what is there, about twice a second, until they land; then hands off, and they go home by
+ * themselves. With --bad, offer the wrong thing first.
+ */
+async function playEnding(place, from) {
+  const key = { share: 'share', 'tale:show': 'show' }[place];
+  const t0 = Date.now();
+  let offered = false;
+  while ((await scene()).startsWith('recall')) {
+    if (Date.now() - t0 > 90000) throw new Error(`the ending of ${place} never finished`);
+    const err = await page.evaluate(() => window.__sceneError);
+    if (err) throw new Error(`scene error: ${err}`);
+    const s = await page.evaluate(() => ({ ...document.querySelector('[data-test="recall"]')?.dataset }));
+    const wrong = bad && !offered && s.wish;
+    if (s.phase === 'answer') offered = true;
+    const id = {
+      pause: 'zig', plan: 'zig', muddle: 'nib', hog: 'nib', first: 'drum', back: 'cart',
+      ask: s.kind === 'share' ? 'cart' : s.open === 'true' ? 'watch' : '',
+      answer: (s.wish === 'play') !== !!wrong ? 'stick' : 'cushion',
+      offer: s.open === 'true' ? 'watch' : '', jam: 'drum', bounce: 'nib', beats: s.beats?.length % 2 ? 'right' : 'left',
+    }[s.phase];
+    if (id) await act([`[data-test="rc-${id}"]`]);
+    await page.waitForTimeout(450);
+  }
+  const seen = await page.evaluate((from) => ({ history: window.__history.slice(from), memory: window.__game.save.recall?.groups?.[window.__game.session.players.length === 2 ? 'both' : 'p1'] }), from);
+  if (seen.history.includes('disco')) throw new Error(`${place} went to the disco as well`);
+  if (!(seen.memory?.[key] >= 1)) throw new Error(`${place} did not remember its ending`);
+  await page.waitForFunction(() => window.__scene === 'hub');
 }
 
 try {
@@ -133,18 +166,31 @@ try {
   await playUntil(['checkin'], (n) => (n % 3 === 2 ? ['[data-test^="tick-"]'] : ['[data-test^="kid-"].nudge', n % 3 ? '[data-test^="fur-"],[data-test^="cos-"],[data-test^="name-"]' : '[data-test$="-4"],[data-test$="-dj"],[data-test$="-3"]']));
   await playUntil(['hub'], ['[data-test^="feel-"]:not(.dim):not(.chosen)']);
   const fresh = ':not(.dim):not(.chosen):not(.tried)';
-  const good = [`[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`, `[data-test="card-wait"]${fresh}`, `[data-test="card-try"]${fresh}`, `[data-test="card-now"]${fresh}`, `[data-test="card-ask"]${fresh}`, `[data-test="card-please"]${fresh}`, `[data-test="card-tell"]${fresh}`, `[data-test="card-think"]${fresh}`, `[data-test="card-thanks"]${fresh}`, `[data-test="card-${mode === 'duo' ? 'seat' : 'turns'}"]${fresh}`];
+  const good = [`[data-test="card-${mode === 'duo' ? 'pocket' : 'shadow'}"]${fresh}`, `[data-test="card-sorry"]${fresh}`, `[data-test="card-help"]${fresh}`, `[data-test="card-wait"]${fresh}`, `[data-test="card-try"]${fresh}`, `[data-test="card-now"]${fresh}`, `[data-test="card-ask"]${fresh}`, `[data-test="card-please"]${fresh}`, `[data-test="card-tell"]${fresh}`, `[data-test="card-think"]${fresh}`, `[data-test="card-thanks"]${fresh}`, `[data-test="card-${mode === 'duo' ? 'seat' : 'turns'}"]${fresh}`];
   const wrong = [`[data-test="card-hide"]${fresh}`, `[data-test="card-play"]${fresh}`, `[data-test="card-push"]${fresh}`, `[data-test="card-stay"]${fresh}`, `[data-test="card-later"]${fresh}`, `[data-test="card-alone"]${fresh}`, `[data-test="card-grab"]${fresh}`, `[data-test="card-keep"]${fresh}`, `[data-test="card-throw"]${fresh}`, `[data-test="card-pull"]${fresh}`];
   // with --bad, pick the chimp's unhelpful idea once in each scene, then the helpful one
-  const common = () => ['[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', '[data-test="hat"]', '[data-test^="toot-"]', '[data-test^="gift-"].tappable', '[data-test="mittens"].tappable', '[data-test="ear"]:not(.heard)', '[data-test="seat-work"].nudge', ...(Date.now() % 3 ? ['[data-test="push"]'] : ['[data-test="hold"]']), '[data-test^="go-"]', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen):not(.tried)'];
+  const common = () => ['[data-test^="rock-"]', '[data-test^="listen-"]', '[data-test^="cue-"]', '[data-test^="dance-"] .nudge', '[data-test^="stop-"]:not(.hit)', '[data-test="heart"]', '[data-test="hat"]', '[data-test^="toot-"]', '[data-test^="gift-"].tappable', '[data-test="mittens"].tappable', '[data-test="ear"]:not(.heard)', '[data-test="seat-work"].nudge', ...(Date.now() % 3 ? ['[data-test="push"]'] : ['[data-test="hold"]']), '[data-test^="go-"]', ...(bad && !wrongTapped.has(lastScene) ? wrong : []), ...good, '.card:not(.dim):not(.chosen):not(.tried)'];
   for (const place of places) {
     // a place that is not on this floor is up the ladder
     // (and the party and the story are a boat trip away)
     const sails = place === 'snow' || place.startsWith('tale:');
     if (sails) await playUntil(['island'], ['[data-test="place-island"]', '[data-test="ladder"]']);
     await playUntil([place], [`[data-test="${place.startsWith('tale:') ? place.replace(':', '-') : `place-${place}`}"]`, ...(sails ? [] : ['[data-test="ladder"]'])]);
-    await playUntil(['disco'], common, `-${place}`);
+    const ending = { share: 'recall-share', 'tale:show': 'recall' }[place];
+    const from = await page.evaluate(() => window.__history.length);
+    await playUntil([ending ?? 'disco'], common, `-${place}`);
+    if (ending) await playEnding(place, from);
+    else await page.waitForFunction(() => window.__scene === 'hub');
+  }
+  // The local toy deliberately has no island button and never awards tale credit.
+  if (!part && ['localhost', '127.0.0.1'].includes(new URL(base).hostname)) {
+    await page.evaluate(() => window.__game.go('show'));
+    for (const id of mode === 'duo' ? ['crab','fish'] : ['fish','crab'])
+      await page.locator(`[data-test="${id}"]`).tap();
+    await page.waitForSelector('canvas[data-phase="caught"]');
+    await page.locator('[data-test="home"]').tap();
     await page.waitForFunction(() => window.__scene === 'hub');
+    console.log('OK: Little Show', mode);
   }
   // time is up: the ending
   await page.evaluate(() => (window.__game.session.endsAt = Date.now() - 1));
